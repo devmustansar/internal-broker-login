@@ -1,6 +1,7 @@
 
 const HUB_MODE=window.HUB_MODE||"single",BASE="/portfolio/",PAGE=window.HUB_PAGE||null;
 const D=window.HUB_DATA||null;
+const HUB_ANON=window.HUB_ANON||{};
 const LOGO_MARK="assets/logo-mark.png";
 const AS_OF="13 Oct 2026";
 const P=D.P, SECTORS=D.S, IND7=D.IND7||[];
@@ -29,22 +30,52 @@ const CAT_ORDER=["AI & LLM","Cloud & DevOps","Frontend & Mobile","Backend","Data
 const NOT7="Not in the 7 target industries";
 const cnt=(a,k,v)=>a.filter(x=>x[k]===v).length;
 const UC_ORDER=[...new Set(P.map(p=>p.useCase))].sort((a,b)=>cnt(P,"useCase",b)-cnt(P,"useCase",a)||a.localeCompare(b));
-const S={safe:false,route:"home",Q:{},dd:null,more:false,pitchAll:false,help:false,heat:null,techq:"",pitch:{sector:"",uc:"",ai:"",roi:false,q:""},picked:[],cmp:[29,32,27],dlModal:false,dlPending:null};
-try{S.safe=localStorage.getItem("cc-hub-safe")==="1";}catch(e){}
+const S={safeAll:false,safeExt:false,route:"home",Q:{},dd:null,more:false,pitchAll:false,help:false,heat:null,techq:"",pitch:{sector:"",uc:"",ai:"",roi:false,q:""},picked:[],cmp:[29,32,27],dlModal:false,dlPending:null};
+(function(){
+  let storedAll=null,storedExt=null,legacy=null;
+  try{storedAll=localStorage.getItem("cc-hub-safe-all");storedExt=localStorage.getItem("cc-hub-safe-ext");legacy=localStorage.getItem("cc-hub-safe");}catch(e){}
+  if(storedAll!=null||storedExt!=null){S.safeAll=storedAll==="1";S.safeExt=storedExt==="1";}
+  else if(legacy==="1"){S.safeExt=true;}
+  try{
+    const v=new URLSearchParams(location.search).get("safe");
+    if(v==="all")S.safeAll=true;
+    else if(v==="ext"){S.safeAll=false;S.safeExt=true;}
+  }catch(e){}
+})();
 
 /* ---------- helpers ---------- */
 const esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const hid=p=>S.safe&&p.conf==="Confidential";
-const hideName=p=>S.safe&&(p.conf==="Confidential"||!p.cc);
+function safeMode(){return S.safeAll?"all":(S.safeExt?"ext":"off");}
+const hid=p=>{const m=safeMode();return m==="all"?true:m==="ext"?p.conf==="Confidential":false;};
+const hideName=p=>{const m=safeMode();return m==="all"?true:m==="ext"?(p.conf==="Confidential"||!p.cc):false;};
 const cap=s=>String(s||"").charAt(0).toUpperCase()+String(s||"").slice(1);
 const extLabel=p=>`${cap(p.actualIndustry)} · ${p.useCase}`;
-function mk(p,s){if(!hideName(p)||!s)return s;let t=String(s);for(const m of p.mask){t=t.split(m).join("the client");}return t.replace(/^the client/,"The client");}
-const T=(p,s)=>esc(mk(p,s));
-const pname=p=>!hideName(p)?p.full:(p.cc?mk(p,p.desc).replace(/\s*\(the client\)/g,""):`${extLabel(p)} (external project)`);
-const pshort=p=>!hideName(p)?p.short:(p.cc?"Confidential client":extLabel(p));
-const pclient=p=>!hideName(p)?p.client:(p.cc?"Confidential client":"External client (name hidden)");
-const ptitle=p=>!hideName(p)?p.short:(p.cc?mk(p,p.desc).replace(/\s*\(the client\)/g,""):extLabel(p));
-const psub=p=>!hideName(p)?p.desc.replace(/\s*\(Non CC Project \/ External\)\s*/,""):(p.cc?"":"External project");
+const anonOf=p=>HUB_ANON[p.id]||null;
+const escRe=s=>String(s).replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
+function mk(p,s,field){
+  if(!s)return s;
+  if(!hideName(p))return s;
+  const a=anonOf(p);
+  if(!a)return s;
+  if(field&&a.overrides&&a.overrides[field]!=null)return a.overrides[field];
+  let t=String(s);
+  (a.mask||[]).forEach(m=>{
+    if(!m)return;
+    const re=new RegExp("(?<![A-Za-z0-9])"+escRe(m)+"(['’]s)?(?![A-Za-z0-9])","gi");
+    t=t.replace(re,(match,poss,offset,str)=>{
+      const before=str.slice(0,offset);
+      const atStart=/^\s*$/.test(before)||/[.!?:\n]\s*["'”’)]*\s*$/.test(before);
+      return (atStart?a.aliasCap:a.alias)+(poss?"'s":"");
+    });
+  });
+  return t;
+}
+const T=(p,s,field)=>esc(mk(p,s,field));
+const pname=p=>{if(!hideName(p))return p.full;const a=anonOf(p);const base=a?a.aliasFull:mk(p,p.desc);return p.cc?base:`${base} (external project)`;};
+const pshort=p=>{if(!hideName(p))return p.short;const a=anonOf(p);return a?a.aliasShort:"Confidential client";};
+const pclient=p=>{if(!hideName(p))return p.client;const a=anonOf(p);const base=a?a.aliasCap:"Confidential client";return p.cc?base:`${base} (external project)`;};
+const ptitle=p=>{if(!hideName(p))return p.short;const a=anonOf(p);return a?a.aliasShort:"Confidential client";};
+const psub=p=>{const cleaned=p.desc.replace(/\s*\(Non CC Project \/ External\)\s*/,"");return hideName(p)?mk(p,cleaned):cleaned;};
 const imgs=p=>hideName(p)?[]:p.images.map(g=>({...g,src:asset(g.src)}));
 const plural=(n,w)=>`${n} ${n===1?w:(/[^aeiou]y$/.test(w)?w.slice(0,-1)+"ies":/(s|x|ch|sh)$/.test(w)?w+"es":w+"s")}`;
 let COPY=[];
@@ -66,13 +97,23 @@ const ICO_EXT=`<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke
 const protoBtn=(p,cls="")=>{if(!p.proto)return "";if(hideName(p))return `<span class="proto off ${cls}" title="Link hidden in client-safe mode">Prototype available</span>`;return `<a class="proto ${cls}" href="${esc(p.proto)}" target="_blank" rel="noopener noreferrer" aria-label="Open the ${esc(ptitle(p))} prototype in a new tab">Prototype available ${ICO_EXT}</a>`;};
 const siteHost=u=>String(u).replace(/^https?:\/\//,"").replace(/^www\./,"").replace(/\/$/,"");
 const siteBtn=(p,cls="")=>{if(!p.site||hideName(p))return "";return `<a class="sitebtn ${cls}" href="${esc(p.site)}" target="_blank" rel="noopener noreferrer" aria-label="Open ${esc(ptitle(p))} marketing website in a new tab">Visit website ${ICO_EXT}</a>`;};
+const roadmapBtn=(p,cls="")=>{if(!p.roadmap||hideName(p))return "";return `<a class="roadmapbtn ${cls}" href="${esc(p.roadmap)}" target="_blank" rel="noopener noreferrer" aria-label="Open the ${esc(ptitle(p))} roadmap in a new tab">Open roadmap ${ICO_EXT}</a>`;};
 const ICO_DL=`<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.2v7.4M8.1 9.6 5.3 6.8M8 9.6l2.8-2.8M3 13h10"/></svg>`;
+function dlAvail(p){
+  const item=CS&&CS[p.id];if(!item)return null;
+  if(!hideName(p))return {mode:"full",item};
+  const hasNamed=!!(item.files&&item.files.named);
+  if(hasNamed)return {mode:"safe",item};
+  const a=anonOf(p);
+  return (a&&a.csDefaultSafe===true)?{mode:"safe",item}:{mode:"unavailable",item};
+}
 function dlBtn(p,cls=""){
-  const item=CS&&CS[p.id];if(!item)return "";
-  const named=item.files&&item.files.named;
-  const showNamed=named&&!S.safe;
+  const av=dlAvail(p);if(!av)return "";
+  const {mode,item}=av;
   const label="Download case study";
   const aLbl=esc(label+" for "+ptitle(p));
+  if(mode==="unavailable")return `<span class="dlbtn off ${cls}" title="This case study file names the client, so it is hidden in this client-safe mode">${label} · available on request</span>`;
+  const showNamed=mode==="full"&&item.files&&item.files.named;
   if(item.variant==="External"){
     if(!showNamed)return `<button type="button" class="dlbtn ${cls}" data-act="dlgate" data-pid="${p.id}" data-variant="default" aria-label="${aLbl}">${label} ${ICO_DL}</button>`;
     const open=S.dd==="dl"+p.id;
@@ -122,9 +163,12 @@ function barList(rows,{act="",color="--accent"}={}){
 function aiKey(){return AI_ORDER.map(k=>`<span class="meta">${sq(AI_VAR[k])}${k}</span>`).join("");}
 function pcard(p,o={}){
   const im=imgs(p)[0],sub=psub(p),tech=p.techs.slice(0,4).map(t=>t.n);
+  const r=o&&o.r;
+  const whyHtml=(r&&r.score>0&&r.detail)?`<div class="pc-why"><b>${esc(r.label)}</b>${r.excerpt?`<span class="pc-why-ex">“${esc(r.excerpt)}”</span>`:""}</div>`:"";
   return `<article class="pcard">${im?`<div class="pthumb"><img src="${im.src}" alt="${esc(im.cap)}" loading="lazy"></div>`:""}
   <div class="pc-b"><div class="pc-k"><span>${o.noSector?"":esc(p.sectorName)+" · "}${esc(p.useCase)}</span></div><h3><a href="${U("project-"+p.id)}">${esc(ptitle(p))}</a></h3>${sub?`<p class="pc-s">${esc(sub)}</p>`:""}
-  <p class="pc-m">${hid(p)?'<span class="muted">Result hidden in client-safe mode</span>':T(p,p.top)}</p>
+  ${whyHtml}
+  <p class="pc-m">${hid(p)?'<span class="muted">Result hidden in client-safe mode</span>':T(p,p.top,"top")}</p>
   ${tech.length?`<div class="pc-t">${tech.map(t=>`<span>${esc(t)}</span>`).join('<span aria-hidden="true">·</span>')}${p.techs.length>4?`<span class="muted">+${p.techs.length-4}</span>`:""}</div>`:""}
   <div class="pc-f"><span class="meta">${dot(ST_VAR[p.status])}${esc(p.status)}</span><span class="meta">${sq(AI_VAR[p.ai])}${esc(p.ai)}</span>${flags(p)}${protoBtn(p,"sm")}<a class="pc-go" href="${U("project-"+p.id)}" tabindex="-1" aria-hidden="true">View project →</a></div></div></article>`;
 }
@@ -132,6 +176,7 @@ function bestProof(L){return [...L].sort((a,b)=>(b.cc-a.cc)||(b.roi-a.roi)||(stR
 function crumbs(items){return `<nav class="crumbs" aria-label="Breadcrumb">${items.map((it,i)=>i<items.length-1?`<a href="${it[1]}">${esc(it[0])}</a><span aria-hidden="true">/</span>`:`<span aria-current="page">${esc(it[0])}</span>`).join("")}</nav>`;}
 function techCounts(L){const m={};L.forEach(p=>p.techs.forEach(t=>{m[t.n]=(m[t.n]||0)+1;}));return Object.entries(m).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));}
 function sortList(L,s){
+  if(!s&&(S.Q.q||"").trim())return [...L].map(p=>({p,sc:rankProject(p,S.Q.q).score})).sort((a,b)=>b.sc-a.sc||stRank(a.p)-stRank(b.p)).map(x=>x.p);
   s=s||S.Q.sort||"status";const a=[...L];
   if(s==="name")a.sort((x,y)=>ptitle(x).localeCompare(ptitle(y)));
   else if(s==="ai")a.sort((x,y)=>AI_ORDER.indexOf(x.ai)-AI_ORDER.indexOf(y.ai)||stRank(x)-stRank(y));
@@ -142,8 +187,9 @@ function sortList(L,s){
 }
 function listView(L,o={}){
   if(!L.length)return `<div class="empty"><b>No projects match these filters.</b><br>Remove a filter, clear the search, or use Clear all above. Tip: the global search (Ctrl K) also searches project stories.</div>`;
-  if((S.Q.view||"cards")==="table")return `<div class="tablewrap"><table class="tbl"><thead><tr><th scope="col">Project</th><th scope="col">Sector</th><th scope="col">Use case</th><th scope="col">AI type</th><th scope="col">Status</th><th scope="col">Top result</th></tr></thead><tbody>${L.map(p=>`<tr><td><a href="${U("project-"+p.id)}" style="font-weight:600;text-decoration:none">${esc(ptitle(p))}</a><div class="sm">${esc(pclient(p))}</div><div class="tags" style="margin-top:6px">${flags(p)}${protoBtn(p,"sm")}</div></td><td>${esc(p.sectorName)}<div class="sm">${esc(p.sub)}</div></td><td>${esc(p.useCase)}</td><td><span class="meta">${sq(AI_VAR[p.ai])}${esc(p.ai)}</span></td><td><span class="meta">${dot(ST_VAR[p.status])}${esc(p.status)}</span></td><td>${hid(p)?'<span class="muted">Hidden</span>':T(p,p.top)}</td></tr>`).join("")}</tbody></table></div>`;
-  return `<div class="pgrid">${L.map(p=>pcard(p,o)).join("")}</div>`;
+  if((S.Q.view||"cards")==="table")return `<div class="tablewrap"><table class="tbl"><thead><tr><th scope="col">Project</th><th scope="col">Sector</th><th scope="col">Use case</th><th scope="col">AI type</th><th scope="col">Status</th><th scope="col">Top result</th></tr></thead><tbody>${L.map(p=>`<tr><td><a href="${U("project-"+p.id)}" style="font-weight:600;text-decoration:none">${esc(ptitle(p))}</a><div class="sm">${esc(pclient(p))}</div><div class="tags" style="margin-top:6px">${flags(p)}${protoBtn(p,"sm")}</div></td><td>${esc(p.sectorName)}<div class="sm">${esc(p.sub)}</div></td><td>${esc(p.useCase)}</td><td><span class="meta">${sq(AI_VAR[p.ai])}${esc(p.ai)}</span></td><td><span class="meta">${dot(ST_VAR[p.status])}${esc(p.status)}</span></td><td>${hid(p)?'<span class="muted">Hidden</span>':T(p,p.top,"top")}</td></tr>`).join("")}</tbody></table></div>`;
+  const q=(S.Q.q||"").trim();
+  return `<div class="pgrid">${L.map(p=>pcard(p,q?{...o,r:rankProject(p,q)}:o)).join("")}</div>`;
 }
 
 /* ---------- query state + filters ---------- */
@@ -170,13 +216,109 @@ const DIMS={
 };
 const TOGS={roi:{label:"Measured ROI only",test:p=>p.roi},vis:{label:"Has visuals",test:p=>p.visuals},proto:{label:"Has prototype",test:p=>!!p.proto}};
 const SORTS=[["status","Delivery status"],["roi","Measured ROI first"],["recent","Recently added"],["ai","AI type"],["name","Name"]];
-const hay=p=>[pname(p),pclient(p),p.sub,p.useCase,p.sectorName,p.ai,p.status,p.tags.join(" "),p.techs.map(t=>t.n).join(" "),mk(p,p.oneLiner),mk(p,p.problem),mk(p,p.solution),aiTxt(p)].join(" ").toLowerCase();
+const hay=p=>[pname(p),pclient(p),p.sub,p.useCase,p.sectorName,p.ai,p.status,p.tags.join(" "),p.techs.map(t=>t.n).join(" "),mk(p,p.oneLiner,"oneLiner"),mk(p,p.problem,"problem"),mk(p,p.cause,"cause"),mk(p,p.impact,"impact"),mk(p,p.solution,"solution"),p.features.map(f=>mk(p,f)).join(" "),mk(p,p.top,"top"),aiTxt(p)].join(" ").toLowerCase();
+/* ---------- smart keyword search ----------
+   Query resolution has two tiers:
+   1. Known business-function keywords (CRM, ERP, Sales, ...) expand to every
+      project whose structured data (tags/tech/use case/industry) matches that
+      concept, even when the literal word never appears in any text field.
+   2. Anything else falls back to whole-word, prefix-aware, multi-term-AND
+      matching over the full text corpus (hay), so "erp" can't accidentally
+      match inside "enterprise" the way naive substring search did, and a
+      two-word query like "field service" doesn't require that exact phrase. */
+const KEYWORD_CLUSTERS=[
+  {key:"crm",label:"CRM",alias:["crm","customer relationship management"],terms:["crm","crm integration","email-to-crm","salesforce","hubspot","hubspot integration","zoho crm"]},
+  {key:"erp",label:"ERP",alias:["erp","enterprise resource planning"],terms:["erp","enterprise erp","erp / field operations"]},
+  {key:"sales",label:"Sales",alias:["sales","sales pipeline"],terms:["sales productivity","lead generation","lead qualification","lead engagement","pre-sales automation","crm","crm integration"]},
+  {key:"marketing",label:"Marketing",alias:["marketing"],terms:["marketing automation","campaign analytics","campaign personalisation","ad performance analytics","audience segmentation","google ads integration","meta ads integration","retargeting","conversion tracking","ppc tracking","martech","performance marketing","retail media","in-store advertising","out-of-home advertising"]},
+  {key:"purchasing",label:"Purchasing & Procurement",alias:["purchase","purchasing","procurement","buying"],terms:["procurement","vendor management","vendor tendering","supplier negotiation","bid comparison"]},
+  {key:"ecommerce",label:"E-commerce",alias:["ecommerce","e-commerce","online store","checkout"],terms:["b2b e-commerce","dtc e-commerce","shopify / magento","multi-sided platform"]},
+  {key:"payments",label:"Payments & Billing",alias:["payments","billing","invoicing"],terms:["payments","payouts / wallet","stripe","stripe billing","ach","milestone billing","plaid","payroll","payroll integration","quickbooks","quickbooks integration","xero"]},
+  {key:"hr",label:"HR",alias:["hr","human resources","hris","payroll"],terms:["hr tech","hris","hris integrations","employee onboarding","offboarding","time off / absence management","payroll","payroll integration","benefits","compensation engine","people workflows","workforce management"]},
+  {key:"finance",label:"Finance",alias:["finance","accounting"],terms:["fintech","financial services","credit","credit union","banking","personal finance","saas spend","telecom expense"]},
+  {key:"healthcare",label:"Healthcare",alias:["healthcare","medical","clinical"],terms:["healthcare","healthtech","ehr","ehr integration","emr","e-prescribing","e-prescriptions","telehealth","patient intake","patient kiosk","primary care","urgent care","direct primary care","hipaa","cms star ratings","hedis","chronic care management","care-gap closure","risk adjustment","medical data","connected vitals","soap notes","charm ehr"]},
+  {key:"insurance",label:"Insurance & Claims",alias:["insurance","claims"],terms:["insurtech","insurance","claims","claims automation","claims management","auto claims","vehicle claims","total loss","diminished value","warranty management"]},
+  {key:"construction",label:"Construction",alias:["construction","contractor"],terms:["construction management","construction scheduling","constructiontech","residential construction","custom home building","buildertrend replacement","permit management","subcontractor management","siding / exterior cladding","crane services","heavy equipment"]},
+  {key:"realestate",label:"Real Estate",alias:["real estate","realty","proptech"],terms:["proptech","commercial real estate","cre","property management","multifamily marketing","housing matching","student housing"]},
+  {key:"legal",label:"Legal",alias:["legal"],terms:["legal","legaltech","legal workflow","contract management","due diligence","intellectual property","provisional patents","uspto filing workflow","invention platform"]},
+  {key:"govtech",label:"GovTech & Compliance",alias:["government","compliance","regtech"],terms:["govtech","city services","criminal justice","reentry services","compliance","compliance automation","compliance documents","regtech","data privacy","soc 2","pii removal"]},
+  {key:"support",label:"IT & Support",alias:["helpdesk","it support","service desk","itsm"],terms:["help desk","itam","itsm","it asset management","it operations","ticket automation","incident management","network monitoring"]},
+  {key:"fieldservice",label:"Field Service",alias:["dispatch","logistics","field service"],terms:["field service","field operations","field auditing","dispatch management","gps tracking","fleet management","equipment monitoring","crew marketplace"]},
+  {key:"analytics",label:"Analytics & BI",alias:["business intelligence","bi","dashboards","reporting"],terms:["analytics","dashboards","reporting","predictive analytics","data platform","data pipeline","big data"]},
+  {key:"ai",label:"AI & GenAI",alias:["artificial intelligence","genai","gpt","llm"],terms:["genai","llm","rag","agentic ai","multi-agent","conversational ai","chatbot","copilot","nlp","machine learning","deep learning"]},
+  {key:"security",label:"Security",alias:["infosec","cybersecurity","pentest"],terms:["cybersecurity","zero-trust","rbac","abac","rebac","identity layer","penetration testing","secrets management","llm security","jailbreak prevention","prompt injection"]},
+  {key:"events",label:"Events & Hospitality",alias:["events","hospitality"],terms:["event management","event tech","virtual / hybrid events","rally events","hospitality","hospitality tech","hotel tech","booking platform","booking automation","tripleseat"]},
+  {key:"education",label:"Education",alias:["education","edtech"],terms:["edtech","higher education","admissions matching","college discovery","student recruitment","student portfolio","internship marketplace","virtual college fair","commencement management","graduate recognition"]},
+  {key:"web3",label:"Web3",alias:["web3","blockchain","crypto","nft"],terms:["web3","nft marketplace","nft minting","crowdfunding / staking","polygon","tokenised rewards","ledger"]},
+];
+const KW_CHIPS=["crm","erp","sales","marketing","hr","healthcare","construction","insurance","fieldservice","payments"];
+const tokenize=s=>String(s||"").toLowerCase().match(/[a-z0-9]+/g)||[];
+const structuredHay=p=>[p.tags.join(" "),p.techs.map(t=>t.n).join(" "),p.useCase,p.industry,p.sub,p.sectorName,p.actualIndustry||""].join(" | ").toLowerCase();
+const clusterFor=q=>{q=q.trim().toLowerCase();return KEYWORD_CLUSTERS.find(c=>c.key===q||c.label.toLowerCase()===q||c.alias.includes(q));};
+const tokenHit=(tokens,term)=>term.length<3?tokens.includes(term):tokens.some(t=>t.startsWith(term));
+const FIELD_LABEL={tag:"Tagged",tech:"Built with",useCase:"Use case",sub:"Sub-industry",sector:"Sector",industry:"Industry"};
+function clusterMatchDetail(p,c){
+  for(const term of c.terms){
+    const tw=tokenize(term),hitEvery=s=>tw.every(w=>tokenHit(tokenize(s),w));
+    const tag=p.tags.find(hitEvery);if(tag)return {field:"tag",value:tag};
+    const tech=p.techs.find(t=>hitEvery(t.n));if(tech)return {field:"tech",value:tech.n};
+    if(hitEvery(p.useCase))return {field:"useCase",value:p.useCase};
+    if(hitEvery(p.sub))return {field:"sub",value:p.sub};
+    if(hitEvery(p.sectorName))return {field:"sector",value:p.sectorName};
+    if(hitEvery(p.industry))return {field:"industry",value:p.industry};
+  }
+  return null;
+}
+const clusterMatch=(p,c)=>!!clusterMatchDetail(p,c);
+function clusterExcerpt(p,c){
+  for(const term of c.terms){
+    const tw=tokenize(term);
+    const feat=p.features.find(f=>tw.every(w=>tokenHit(tokenize(mk(p,f)),w)));
+    if(feat)return mk(p,feat);
+  }
+  const text=mk(p,p.solution,"solution")+" "+mk(p,p.problem,"problem");
+  const sentences=text.match(/[^.!?]+[.!?]+/g)||[text];
+  for(const term of c.terms){
+    const tw=tokenize(term);
+    const s=sentences.find(s=>tw.every(w=>tokenHit(tokenize(s),w)));
+    if(s)return s.trim();
+  }
+  return null;
+}
+function rankProject(p,query){
+  const q=(query||"").trim().toLowerCase();
+  if(!q)return {score:0,why:""};
+  const cluster=clusterFor(q);
+  if(cluster){
+    const detail=clusterMatchDetail(p,cluster);
+    if(!detail)return {score:0,why:""};
+    let score=20;if(tokenize(pname(p)).some(t=>tokenHit(tokenize(q),t)))score+=5;
+    const label=`${FIELD_LABEL[detail.field]}: ${detail.value}`;
+    const excerpt=clusterExcerpt(p,cluster);
+    return {score,why:`Keyword · ${cluster.label} — ${label}`,cluster,detail,label,excerpt};
+  }
+  const terms=tokenize(q);
+  if(!terms.length)return {score:0,why:""};
+  const tokens=tokenize(hay(p));
+  if(!terms.every(t=>tokenHit(tokens,t)))return {score:0,why:""};
+  const nmT=tokenize(pname(p)),clT=tokenize(pclient(p)),secT=tokenize(p.sub+" "+p.sectorName);
+  if(terms.every(t=>tokenHit(nmT,t)))return {score:12,why:"Project name"};
+  if(terms.every(t=>tokenHit(clT,t)))return {score:10,why:"Client"};
+  if(terms.every(t=>tokenHit(secT,t)))return {score:8,why:"Sector"};
+  const techHit=p.techs.find(t=>terms.every(w=>tokenHit(tokenize(t.n),w)));
+  if(techHit)return {score:7,why:`Tech: ${techHit.n}`};
+  const tagHit=p.tags.find(t=>terms.every(w=>tokenHit(tokenize(t),w)));
+  if(tagHit)return {score:6,why:`Tag: ${tagHit}`};
+  return {score:1,why:"Mentioned in project story"};
+}
+const hiliteEsc=(s,q)=>{const e=esc(s);if(!q)return e;const eq=esc(q).trim().replace(/[.*+?^${}()|[\]\\]/g,"\\$&");return eq?e.replace(new RegExp("("+eq+")","ig"),"<mark>$1</mark>"):e;};
+const kwChips=(act="fsetq")=>`<div class="kwchips"><span class="kwl">Try a keyword:</span>${KW_CHIPS.map(k=>{const c=KEYWORD_CLUSTERS.find(x=>x.key===k);return `<button type="button" class="tchip" data-act="${act}" data-v="${esc(c.label)}">${esc(c.label)}</button>`;}).join("")}</div>`;
 function applyF(L,dims,skip){
-  const q=(S.Q.q||"").trim().toLowerCase();
+  const q=(S.Q.q||"").trim();
   return L.filter(p=>{
     for(const k of dims){if(k===skip)continue;const sel=getArr(k);if(sel.length&&!DIMS[k].get(p).some(v=>sel.includes(v)))return false;}
     for(const k in TOGS)if(S.Q[k]==="1"&&!TOGS[k].test(p))return false;
-    if(q&&!hay(p).includes(q))return false;return true;});
+    if(q&&!rankProject(p,q).score)return false;return true;});
 }
 function facet(k,L,dims){
   const base=applyF(L,dims,k),m={},all=new Set();
@@ -197,6 +339,7 @@ function fbar(dims,L,o={}){
   const moreOpen=hasMore&&(S.more||moreN>0);
   const right=o.list?`<div class="fright"><select id="fsort" class="inp" aria-label="Sort projects">${SORTS.map(([v,l])=>`<option value="${v}"${(S.Q.sort||"status")===v?" selected":""}>Sort: ${l}</option>`).join("")}</select><div class="seg" role="group" aria-label="View"><button type="button" data-act="fview" data-k="cards" aria-pressed="${(S.Q.view||"cards")==="cards"}">Grid</button><button type="button" data-act="fview" data-k="table" aria-pressed="${S.Q.view==="table"}">List</button></div></div>`:"";
   return `<div class="fbar" role="search"><div class="frow"><div class="fs">${ICO_S}<input id="fq" class="inp" type="search" placeholder="${esc(o.ph||"Search these projects")}" value="${esc(S.Q.q||"")}" aria-label="Search within results"></div>${right}</div>
+  ${S.Q.q?"":kwChips()}
   <div class="frow">${core.map(k=>ddHtml(k,L,dims)).join("")}${hasMore?`<button type="button" class="ddb${moreOpen?" on":""}" data-act="more" aria-expanded="${moreOpen}" aria-controls="fmore">More filters${moreN?`<span class="ddn">${moreN}</span>`:""}${chev}</button>`:tg}</div>
   ${moreOpen?`<div class="fmore" id="fmore"><span class="fl">More filters</span>${more.map(k=>ddHtml(k,L,dims)).join("")}${tg}</div>`:""}</div>`;
 }
@@ -204,7 +347,7 @@ function fhead(n,dims,noun){
   const chips=[];
   dims.forEach(k=>getArr(k).forEach(v=>chips.push(`<span class="fchip">${esc(DIMS[k].label)}: ${esc(DIMS[k].name?DIMS[k].name(v):v)}<button type="button" data-act="fx" data-k="${k}" data-v="${esc(v)}" aria-label="Remove filter ${esc(DIMS[k].label)}: ${esc(v)}">×</button></span>`)));
   Object.keys(TOGS).forEach(k=>{if(S.Q[k]==="1")chips.push(`<span class="fchip">${TOGS[k].label}<button type="button" data-act="fx" data-k="${k}" aria-label="Remove filter ${TOGS[k].label}">×</button></span>`);});
-  if(S.Q.q)chips.push(`<span class="fchip">“${esc(S.Q.q)}”<button type="button" data-act="fx" data-k="q" aria-label="Clear search">×</button></span>`);
+  if(S.Q.q){const kc=clusterFor(S.Q.q);chips.push(`<span class="fchip">${kc?`Keyword: ${esc(kc.label)}`:`“${esc(S.Q.q)}”`}<button type="button" data-act="fx" data-k="q" aria-label="Clear search">×</button></span>`);}
   return `<div class="fhead"><span class="count">${plural(n,noun||"project")}</span>${chips.join("")}${chips.length?`<button type="button" class="linkbtn" data-act="fall">Clear all</button><button type="button" class="linkbtn" data-act="share" style="margin-left:auto">Copy link to this view</button>`:""}</div>`;
 }
 let RES=null;
@@ -242,19 +385,19 @@ function vHome(){
     <h1>Every project we've shipped, organised for the next pitch.</h1>
     <p class="hx-lede">${P.length} projects across ${SECTORS.length} industry sectors: ${UC_ORDER.length} solution types, ${nt} technologies, ${genai} GenAI / LLM builds and client-measured outcomes on ${roi.length}. ${ext} external reference builds are included and flagged wherever they appear.</p>
     <div class="hx-cta"><a class="btn hx-b1" href="${U("projects")}">Explore projects</a><a class="btn hx-b2" href="${U("pitch")}">Build a pitch</a><button type="button" class="hx-help" data-act="help" aria-expanded="${!!S.help}" aria-controls="hx-helpbox">How to use this hub</button></div>
-    <div id="hx-helpbox" class="hx-helpbox"${S.help?"":" hidden"}><b>How to use this hub</b><p>Start with an industry, or filter all projects by use case, technology and status. Every project page carries the full case study, tech stack, campaign copy and evidence.</p><p>Turn on <b>Client-safe mode</b> (bottom of the sidebar) before screen-sharing: it hides confidential names, results and screenshots, and shows external projects by industry and use case only.</p><p>Press <kbd>Ctrl K</kbd> to search projects, clients, sectors and technologies from anywhere.</p></div></div>
+    <div id="hx-helpbox" class="hx-helpbox"${S.help?"":" hidden"}><b>How to use this hub</b><p>Start with an industry, or filter all projects by use case, technology and status. Every project page carries the full case study, tech stack, campaign copy and evidence.</p><p>Before screen-sharing, use the two toggles at the bottom of the sidebar: <b>Hide external names</b> hides confidential and external client names, results and screenshots (shows external projects by industry and use case only); <b>Client-safe: all projects</b> goes further and hides client names on every project, including public CodingCops work.</p><p>Press <kbd>Ctrl K</kbd> to search projects, clients, sectors and technologies from anywhere.</p></div></div>
     <div class="hx-hr">${viz}</div></section>`;
   /* metrics band */
   const kb=(v,l,href,s,cls="")=>`<a class="hx-k ${cls}" href="${href}"><span class="v">${v}</span><span class="l">${l}</span>${s?`<span class="s">${s}</span>`:""}</a>`;
   const kpis=`<div class="hx-kband">${kb(P.length,"Projects",U("projects"),`${P.length-ext} by CodingCops · ${ext} external`,"lead")}${kb(SECTORS.length,"Industry sectors",U("industries"))}${kb(genai,"GenAI / LLM projects",U("projects","ai=GenAI+/+LLM"),`${Math.round(genai/P.length*100)}% of the portfolio`)}${kb(live,"Live in production",U("projects","st=Live+/+Production"))}${kb(roi.length,"With measured ROI",U("projects","roi=1"),"client-measured outcomes")}</div>`;
   /* featured work */
   const feat=featuredPick().map((p,i)=>{const G=imgs(p),im=G[0],H=hid(p),tech=p.techs.slice(0,3).map(t=>t.n),hue=({"var(--hx-em)":"#00A85D","var(--hx-num)":"#004CF8","var(--hx-co)":"#EE6352","var(--hx-pr)":"#1A1660"})[SEC_HUE[p.sector]]||"#004CF8";
-    const cover=im?`<img src="${im.src}" alt="${esc(im.cap)}" loading="${i?"lazy":"eager"}">`:`<div class="hx-cover" style="--hue:${hue}"><span class="hx-ci">${secIco(p.sector)}</span><span class="hx-cm">${H?"Result hidden in client-safe mode":T(p,p.top)}</span></div>`;
+    const cover=im?`<img src="${im.src}" alt="${esc(im.cap)}" loading="${i?"lazy":"eager"}">`:`<div class="hx-cover" style="--hue:${hue}"><span class="hx-ci">${secIco(p.sector)}</span><span class="hx-cm">${H?"Result hidden in client-safe mode":T(p,p.top,"top")}</span></div>`;
     return `<article class="hx-f${i===0?" lead":""}"><div class="hx-fi">${cover}${G.length>1?`<span class="hx-fn">${plural(G.length,"screen")}</span>`:""}</div>
     <div class="hx-fb"><div class="hx-fk">${secIco(p.sector)}<span>${esc(p.sectorName)}</span>${p.cc?"":'<span class="tag t-amber">External</span>'}${p.conf==="Confidential"?'<span class="tag t-red">Confidential</span>':""}</div>
     <h3><a href="${U("project-"+p.id)}">${esc(ptitle(p))}</a></h3><p class="hx-fd">${esc(psub(p)||mk(p,p.useCase))}</p>
     <div class="hx-ft">${tech.map(t=>`<span>${esc(t)}</span>`).join("")}</div>
-    ${p.proto?`<div style="position:relative;z-index:1">${protoBtn(p,"sm")}</div>`:""}<div class="hx-fo"><span class="k">${p.roi?"Measured outcome":"Delivery result"}</span><b>${H?'<span class="muted">Hidden in client-safe mode</span>':T(p,p.top)}</b></div></div></article>`;}).join("");
+    ${p.proto?`<div style="position:relative;z-index:1">${protoBtn(p,"sm")}</div>`:""}<div class="hx-fo"><span class="k">${p.roi?"Measured outcome":"Delivery result"}</span><b>${H?'<span class="muted">Hidden in client-safe mode</span>':T(p,p.top,"top")}</b></div></div></article>`;}).join("");
   /* industry cards */
   const cards=SECTORS.map(s=>{
     const L=P.filter(p=>p.sector===s.slug),b=bestProof(L),pub=cnt(L,"conf","Public"),x=L.filter(p=>!p.cc).length,lv=cnt(L,"status","Live / Production"),g=cnt(L,"ai","GenAI / LLM"),r=L.filter(p=>p.roi).length;
@@ -262,7 +405,7 @@ function vHome(){
     return `<article class="scard" style="--hue:${SEC_HUE[s.slug]||"var(--hx-num)"}"><div class="top"><span class="sico">${secIco(s.slug)}</span><span class="n" aria-label="${plural(L.length,"project")}">${L.length}</span></div>
     <h3><a href="${U("sector-"+s.slug)}">${esc(s.name)}</a></h3><p class="d">${esc(s.desc)}</p>
     <div class="row"><span class="meta">${dot("--st-live")}${lv} live</span><span class="meta">${sq("--ai-genai")}${g} GenAI</span>${r?`<span class="meta">${r} ROI</span>`:""}${x?`<span class="meta">${x} external</span>`:""}</div>
-    <div class="proof"><span class="k">Strongest proof</span><b>${esc(pshort(b))}</b>${hid(b)?`<span>Result hidden in client-safe mode</span>`:`<span>${T(b,b.top)}</span>`}</div>
+    <div class="proof"><span class="k">Strongest proof</span><b>${esc(pshort(b))}</b>${hid(b)?`<span>Result hidden in client-safe mode</span>`:`<span>${T(b,b.top,"top")}</span>`}</div>
     <details><summary>Delivery mix</summary><div>${stackBar(L,{legend:true,h:6})}<div class="meta">Status by project:</div>${dots}<span class="meta">${pub} public · ${L.length-pub} confidential</span></div></details></article>`;}).join("");
   /* technology capabilities */
   const catC={};P.forEach(p=>{const seen=new Set();p.techs.forEach(t=>{if(!seen.has(t.c)){seen.add(t.c);catC[t.c]=(catC[t.c]||0)+1;}});});
@@ -274,7 +417,7 @@ function vHome(){
       <div class="label" style="margin:22px 0 10px">Technology layers</div><div class="hx-cats">${CAT_ORDER.filter(c=>catN[c]).map(c=>`<a class="hx-cat" href="${U("tech")}"><b>${catN[c].size}</b><span>${esc(c)}</span><small>${plural(catC[c],"project")}</small></a>`).join("")}</div></div></div></div></section>`;
   /* outcomes */
   const outs=`<section class="section hx-outs"><div class="sh"><div><h2>Proven business outcomes</h2><p>The ${roi.length} projects with client-measured results, shown exactly as recorded. Confidential ones need client sign-off before external use; all other projects carry delivery results rather than measured ROI.</p></div><a class="linkbtn" href="${U("projects","roi=1")}">Open with filters →</a></div>
-    <div class="hx-og">${roi.map(p=>{const H=hid(p),n=H?null:bigNum(mk(p,p.top));return `<article class="hx-o"><div class="hx-on">${H?'<span class="hx-oh">Hidden</span>':esc(n||"Measured")}</div><div class="hx-ot">${H?'<span class="muted">Result hidden in client-safe mode</span>':T(p,p.top)}</div><h3><a href="${U("project-"+p.id)}">${esc(ptitle(p))}</a></h3><div class="meta">${esc(p.sectorName)} · ${esc(p.sub)}</div><div class="tags">${stTag(p)}${confTag(p)}${ccPill(p)}</div></article>`;}).join("")}</div></section>`;
+    <div class="hx-og">${roi.map(p=>{const H=hid(p),n=H?null:bigNum(mk(p,p.top,"top"));return `<article class="hx-o"><div class="hx-on">${H?'<span class="hx-oh">Hidden</span>':esc(n||"Measured")}</div><div class="hx-ot">${H?'<span class="muted">Result hidden in client-safe mode</span>':T(p,p.top,"top")}</div><h3><a href="${U("project-"+p.id)}">${esc(ptitle(p))}</a></h3><div class="meta">${esc(p.sectorName)} · ${esc(p.sub)}</div><div class="tags">${stTag(p)}${confTag(p)}${ccPill(p)}</div></article>`;}).join("")}</div></section>`;
   return hero+kpis+`
   <section class="section"><div class="sh"><div><h2>Featured work</h2><p>Three projects chosen from the data: screenshots first, then CodingCops delivery, measured ROI and delivery status.</p></div><a class="linkbtn" href="${U("projects","vis=1")}">All projects with visuals →</a></div><div class="hx-fg">${feat}</div></section>
   <section class="section hx-ind" id="sectors"><div class="sh"><div><h2>Explore by industry</h2><p>Open a sector for its projects, capabilities and sales intelligence. Expand “Delivery mix” on a card for AI and status detail.</p></div><div class="legend" style="margin:0">${aiKey()}</div></div><div class="scards">${cards}</div></section>
@@ -340,7 +483,7 @@ function vSector(slug){
     <div class="tags" style="margin-top:14px"><span class="meta" style="margin-right:4px">Primary capabilities:</span>${ucRows.slice(0,3).map(([u,n])=>`<a class="tag" href="${U("usecases","u="+encodeURIComponent(u))}">${esc(u)} <span class="muted">${n}</span></a>`).join("")}</div></div>
     <div class="acts"><a class="btn ghost sm" href="${U("pitch")}">Build a pitch</a><a class="btn ghost sm" href="${U("projects","s="+slug)}">Open in All projects</a></div></div>
   <div class="kpis"><div class="kpi primary"><span class="v">${all.length}</span><span class="l">Projects</span><span class="s">${all.length-ext} by CodingCops${ext?` · ${ext} external`:""}</span></div><div class="kpi"><span class="v">${cnt(all,"status","Live / Production")}</span><span class="l">Live in production</span></div><div class="kpi"><span class="v">${cnt(all,"ai","GenAI / LLM")}</span><span class="l">GenAI / LLM</span></div><div class="kpi"><span class="v">${all.filter(p=>p.roi).length}</span><span class="l">Measured ROI</span></div><div class="kpi"><span class="v">${subs}</span><span class="l">Sub-industries</span></div></div>
-  <div class="callout"><div><span class="k">Strongest evidence</span><b>${esc(ptitle(b))}</b><span class="t">${hid(b)?"Result hidden in client-safe mode":T(b,b.top)}</span></div><a class="btn sm" href="${U("project-"+b.id)}">Open project</a></div>
+  <div class="callout"><div><span class="k">Strongest evidence</span><b>${esc(ptitle(b))}</b><span class="t">${hid(b)?"Result hidden in client-safe mode":T(b,b.top,"top")}</span></div><a class="btn sm" href="${U("project-"+b.id)}">Open project</a></div>
   <div class="tabs" role="tablist"><button class="tab" role="tab" type="button" data-act="tab" data-k="projects" aria-selected="${tab==="projects"}">Projects<span class="tn">${all.length}</span></button><button class="tab" role="tab" type="button" data-act="tab" data-k="insights" aria-selected="${tab==="insights"}">Industry intelligence</button></div>`;
   const bar=fbar(SDIMS,all,{core:SCORE,toggles:["roi","vis","proto"],list:tab==="projects",ph:`Search ${s.name} projects`});
   if(tab==="projects")return head+bar+resBlock(()=>{const L=sortList(applyF(all,SDIMS));return fhead(L.length,SDIMS)+listView(L,{noSector:true});});
@@ -362,7 +505,7 @@ function sectorIntel(all,L){
   <div class="isec"><h3>Delivery experience</h3><p>Where the work stands today.</p><div class="grid g3"><div class="card pad"><div class="label" style="margin-bottom:10px">Delivery status</div>${barList(stRows)}</div>
     <div class="card pad"><div class="label" style="margin-bottom:12px">Live implementations (${live.length})</div><ul class="side-list">${live.map(li).join("")||'<li class="muted">None live in this view.</li>'}</ul></div>
     <div class="card pad"><div class="label" style="margin-bottom:12px">External references (${ext.length})</div><ul class="side-list">${ext.map(li).join("")||'<li class="muted">All projects in this view were delivered by CodingCops.</li>'}</ul><p class="sup" style="margin-top:10px">External builds are reference points for domain depth, not CodingCops delivery.</p></div></div></div>
-  <div class="isec"><h3>Sales intelligence</h3><p>What to quote and who to sell to.</p><div class="grid g3"><div class="card pad"><div class="label" style="margin-bottom:12px">Proof points to quote</div><ul class="side-list">${proofs.map(p=>`<li><a href="${U("project-"+p.id)}">${esc(pshort(p))}</a><span class="m">${hid(p)?"Hidden in client-safe mode":T(p,p.top)}</span></li>`).join("")}</ul></div>
+  <div class="isec"><h3>Sales intelligence</h3><p>What to quote and who to sell to.</p><div class="grid g3"><div class="card pad"><div class="label" style="margin-bottom:12px">Proof points to quote</div><ul class="side-list">${proofs.map(p=>`<li><a href="${U("project-"+p.id)}">${esc(pshort(p))}</a><span class="m">${hid(p)?"Hidden in client-safe mode":T(p,p.top,"top")}</span></li>`).join("")}</ul></div>
     <div class="card pad"><div class="label" style="margin-bottom:12px">Measured outcomes (${roi.length})</div><ul class="side-list">${roi.map(p=>`<li><a href="${U("project-"+p.id)}">${esc(pshort(p))}</a><span class="m">${hid(p)?"Hidden in client-safe mode":T(p,p.kpi||p.top)}</span></li>`).join("")||'<li class="muted">No measured ROI recorded in this view yet.</li>'}</ul></div>
     <div class="card pad"><div class="label" style="margin-bottom:12px">Buyer personas (${personas.length})</div><ul class="side-list">${personas.map(x=>`<li style="color:var(--ink-2)">${esc(x)}</li>`).join("")}</ul></div></div></div>
   <div class="isec"><h3>Coverage opportunities</h3><p>Whitespace and gaps to close with the next case study.</p><div class="grid g2"><div class="card pad"><div class="label" style="margin-bottom:12px">Whitespace</div><ul class="side-list">${noGen?`<li><span class="gapchip">No GenAI project yet</span></li>`:""}${white.map(u=>`<li><b>${esc(u)}</b><span class="m">Delivered ${cnt(P,"useCase",u)} times in other sectors, not here yet.</span></li>`).join("")||'<li class="muted">No obvious gaps.</li>'}</ul></div>
@@ -379,8 +522,8 @@ function vProject(id){
   const head=crumbs([["Overview",U("home")],[s.name,U("sector-"+s.slug)],[pshort(p)]])+`
   <section class="phead"><div><div class="kicker">${esc(s.name)} · ${esc(p.sub)}</div><h1>${esc(ptitle(p))}</h1>${sub?`<p class="desc">${esc(sub)}</p>`:""}
     <p class="client">${esc(pclient(p))} · ${provLine(p)}</p>
-    <div class="tags"><span class="tag">${esc(p.useCase)}</span>${aiTag(p)}${stTag(p)}${confTag(p)}${roiTag(p)}${ccPill(p)}</div>${p.proto||(p.site&&!hideName(p))||(CS&&CS[p.id])?`<div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">${protoBtn(p,"lg")}${siteBtn(p,"lg")}${dlBtn(p,"lg")}</div>`:""}</div>
-    <div class="oneliner"><p>${T(p,p.oneLiner)}</p>${cpb(mk(p,p.oneLiner))}</div></section>
+    <div class="tags"><span class="tag">${esc(p.useCase)}</span>${aiTag(p)}${stTag(p)}${confTag(p)}${roiTag(p)}${ccPill(p)}</div>${p.proto||(p.site&&!hideName(p))||(p.roadmap&&!hideName(p))||(CS&&CS[p.id])?`<div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">${protoBtn(p,"lg")}${roadmapBtn(p,"lg")}${siteBtn(p,"lg")}${dlBtn(p,"lg")}</div>`:""}</div>
+    <div class="oneliner"><p>${T(p,p.oneLiner,"oneLiner")}</p>${cpb(mk(p,p.oneLiner,"oneLiner"))}</div></section>
   <nav class="secnav" aria-label="Sections of this project">${PTABS.map(([k,l])=>`<button type="button" data-act="jump" data-k="${k}" aria-current="${k==="overview"}">${l}</button>`).join("")}</nav>`;
   return head+pOverview(p,H,G)+pStory(p)+pTech(p)+pCampaign(p,H)+pData(p,H)+`
   <section class="section"><div class="sh"><div><h2>Related projects</h2><p>Matched on use case, sector, AI type and shared stack.</p></div></div><div class="pgrid">${p.similar.map(i=>pcard(byId[i])).join("")}</div></section>
@@ -392,21 +535,21 @@ function aiBlock(p){const x=p.aiExt;if(!x)return "";
   <div class="aif"><span><b>Impact</b> ${x.delivered?"Not yet measured":"Not built yet"}</span><a href="#sec-data" data-act="jump" data-k="data">AI record in Evidence</a></div></div>`;}
 function pOverview(p,H,G){
   return `<section class="psec" id="sec-overview"><div class="sh"><div><h2>Project at a glance</h2><p>${p.roi?"Measured client outcomes and key facts from the master sheet.":"Delivery results and key facts from the master sheet."}</p></div></div>
-  <div class="ov"><div>${H?`<div class="hiddenbox">Results for this confidential project are hidden in client-safe mode.</div>`:`<div class="metrics">${p.metrics.map((m,k)=>`<div class="metric${k===0?" lead":""}"><span class="k">Result ${k+1}${k===0?" · top result":""}</span>${T(p,m)||'<span class="muted">Not recorded</span>'}</div>`).join("")}</div>`}
-    <div class="card pad" style="margin-top:14px"><span class="label">Campaign theme</span><p style="margin-top:6px;font-weight:600;font-size:16.5px">${T(p,p.brief.theme)}</p></div>${aiBlock(p)}</div>
+  <div class="ov"><div>${H?`<div class="hiddenbox">Results for this project are hidden in client-safe mode.</div>`:`<div class="metrics">${p.metrics.map((m,k)=>`<div class="metric${k===0?" lead":""}"><span class="k">Result ${k+1}${k===0?" · top result":""}</span>${T(p,m)||'<span class="muted">Not recorded</span>'}</div>`).join("")}</div>`}
+    <div class="card pad" style="margin-top:14px"><span class="label">Campaign theme</span><p style="margin-top:6px;font-weight:600;font-size:16.5px">${T(p,p.brief.theme,"brief.theme")}</p></div>${aiBlock(p)}</div>
     <div class="card pad"><div class="label">Key facts</div><dl class="facts">
       <div><dt>Client</dt><dd>${esc(pclient(p))}</dd></div><div><dt>Client size</dt><dd>${factV(p,p.size)}</dd></div><div><dt>Duration</dt><dd>${factV(p,p.duration)}</dd></div>
       <div><dt>Time to value</dt><dd>${factV(p,p.ttv)}</dd></div><div><dt>Improvement</dt><dd>${H?'<span class="gap">Hidden in client-safe mode</span>':factV(p,p.kpi)}</dd></div>
       <div><dt>Industry</dt><dd>${esc(p.industry)}</dd></div><div><dt>Summary sheet</dt><dd>${esc(p.summ.industry)}</dd></div>
-      <div><dt>Target industry</dt><dd>${esc(p.ind7||NOT7)}</dd></div><div><dt>Delivered by</dt><dd>${esc(p.provider)}</dd></div>${p.site?`<div><dt>Website</dt><dd>${hideName(p)?'<span class="gap">Hidden in client-safe mode</span>':`<a href="${esc(p.site)}" target="_blank" rel="noopener noreferrer">${esc(siteHost(p.site))}</a>`}</dd></div>`:""}${p.proto?`<div><dt>Prototype</dt><dd>${hideName(p)?'<span class="gap">Link hidden in client-safe mode</span>':`<a href="${esc(p.proto)}" target="_blank" rel="noopener noreferrer" style="word-break:break-all">${esc(p.proto.replace(/^https:\/\//,"").replace(/\/$/,""))}</a>`}</dd></div>`:""}${CS&&CS[p.id]?`<div><dt>Case study</dt><dd>${dlBtn(p,"sm")}</dd></div>`:""}</dl></div></div>
+      <div><dt>Target industry</dt><dd>${esc(p.ind7||NOT7)}</dd></div><div><dt>Delivered by</dt><dd>${esc(p.provider)}</dd></div>${p.site?`<div><dt>Website</dt><dd>${hideName(p)?'<span class="gap">Hidden in client-safe mode</span>':`<a href="${esc(p.site)}" target="_blank" rel="noopener noreferrer">${esc(siteHost(p.site))}</a>`}</dd></div>`:""}${p.proto?`<div><dt>Prototype</dt><dd>${hideName(p)?'<span class="gap">Link hidden in client-safe mode</span>':`<a href="${esc(p.proto)}" target="_blank" rel="noopener noreferrer" style="word-break:break-all">${esc(p.proto.replace(/^https:\/\//,"").replace(/\/index\.html$/,"").replace(/\/$/,""))}</a>`}</dd></div>`:""}${p.roadmap?`<div><dt>Roadmap</dt><dd>${hideName(p)?'<span class="gap">Link hidden in client-safe mode</span>':`<a href="${esc(p.roadmap)}" target="_blank" rel="noopener noreferrer" style="word-break:break-all">${esc(p.roadmap.replace(/^https:\/\//,"").replace(/\/index\.html$/,"").replace(/\/$/,""))}</a>`}</dd></div>`:""}${CS&&CS[p.id]?`<div><dt>Case study</dt><dd>${dlBtn(p,"sm")}</dd></div>`:""}</dl></div></div>
   ${G.length?`<div class="sh" style="margin-top:28px"><div><h3>Screenshots</h3><p>${plural(G.length,"image")} from the case study files. Click to enlarge; use the arrow keys in the viewer.</p></div></div>
     <div class="gallery"><button class="gmain" type="button" data-act="lbopen" data-pid="${p.id}" data-i="0" id="gmain" aria-label="Open screenshot viewer"><img id="gmainimg" src="${G[0].src}" alt="${esc(G[0].cap)}"><span class="cap" id="gmaincap">${esc(G[0].cap)}</span></button>
     <div class="gthumbs">${G.map((g,k)=>`<button type="button" data-act="gthumb" data-pid="${p.id}" data-i="${k}" aria-pressed="${k===0}" aria-label="${esc(g.cap)}"><img src="${g.src}" alt="" loading="lazy"></button>`).join("")}</div></div>`:(hideName(p)&&p.images.length?`<div class="hiddenbox" style="margin-top:20px">${plural(p.images.length,"screenshot")} hidden in client-safe mode.</div>`:"")}</section>`;
 }
 function pStory(p){
   return `<section class="psec" id="sec-story"><div class="sh"><div><h2>Challenge &amp; solution</h2><p>The full project story as recorded: challenge, root cause, business impact, what was built and every feature.</p></div></div>
-  <div class="story"><div class="card"><h3><i>1</i>Challenge</h3><p>${T(p,p.problem)}</p></div><div class="card"><h3><i>2</i>Root cause</h3><p>${T(p,p.cause)}</p></div><div class="card"><h3><i>3</i>Business impact before ${p.cc?"CodingCops":"the build"}</h3><p>${T(p,p.impact)}</p></div></div>
-  <div class="sh" style="margin-top:28px"><div><h3>${p.cc?"What CodingCops built":"What was built"}</h3></div></div><p class="prose">${T(p,p.solution)}</p>
+  <div class="story"><div class="card"><h3><i>1</i>Challenge</h3><p>${T(p,p.problem,"problem")}</p></div><div class="card"><h3><i>2</i>Root cause</h3><p>${T(p,p.cause,"cause")}</p></div><div class="card"><h3><i>3</i>Business impact before ${p.cc?"CodingCops":"the build"}</h3><p>${T(p,p.impact,"impact")}</p></div></div>
+  <div class="sh" style="margin-top:28px"><div><h3>${p.cc?"What CodingCops built":"What was built"}</h3></div></div><p class="prose">${T(p,p.solution,"solution")}</p>
   <div class="sh" style="margin-top:28px"><div><h3>Features &amp; capabilities <span class="muted" style="font-weight:500">(${p.features.length})</span></h3></div></div><ul class="feat">${p.features.map(f=>`<li>${T(p,f)}</li>`).join("")}</ul></section>`;
 }
 function pTech(p){
@@ -416,19 +559,19 @@ function pTech(p){
   <details class="raw"><summary>Full stack as recorded in the master sheet</summary><p>${T(p,p.techRaw)}</p></details></section>`;
 }
 function pCampaign(p,H){
-  const fullBrief=[`${pname(p)}`,`Theme: ${mk(p,p.brief.theme)}`,`Hook: ${mk(p,p.brief.hook)}`,`Proof point: ${mk(p,p.brief.proof)}`,`Key results:\n${p.brief.card.map(x=>"• "+mk(p,x)).join("\n")}`,`Before: ${mk(p,p.brief.before)}`,`After: ${mk(p,p.brief.after)}`,`CTA: ${mk(p,p.brief.cta)}`].join("\n\n");
+  const fullBrief=[`${pname(p)}`,`Theme: ${mk(p,p.brief.theme,"brief.theme")}`,`Hook: ${mk(p,p.brief.hook,"brief.hook")}`,`Proof point: ${mk(p,p.brief.proof,"brief.proof")}`,`Key results:\n${p.brief.card.map(x=>"• "+mk(p,x)).join("\n")}`,`Before: ${mk(p,p.brief.before,"brief.before")}`,`After: ${mk(p,p.brief.after,"brief.after")}`,`CTA: ${mk(p,p.brief.cta,"brief.cta")}`].join("\n\n");
   return `<section class="psec" id="sec-campaign"><div class="sh"><div><h2>Sales &amp; marketing intelligence</h2><p>Campaign brief, personas and tags from the Campaign Brief and Summary sheets. Copy a field or the full brief.</p></div>${cpb(fullBrief,"Copy full brief")}</div><div class="brief">
-    <div class="bitem big"><div class="bh"><span class="label">Hook</span>${cpb(mk(p,p.brief.hook))}</div><p>${T(p,p.brief.hook)}</p></div>
-    <div class="bitem"><div class="bh"><span class="label">Campaign theme</span>${cpb(mk(p,p.brief.theme))}</div><p>${T(p,p.brief.theme)}</p></div>
-    <div class="bitem"><div class="bh"><span class="label">30-word proof point</span>${cpb(mk(p,p.brief.proof))}</div><p>${T(p,p.brief.proof)}</p></div>
+    <div class="bitem big"><div class="bh"><span class="label">Hook</span>${cpb(mk(p,p.brief.hook,"brief.hook"))}</div><p>${T(p,p.brief.hook,"brief.hook")}</p></div>
+    <div class="bitem"><div class="bh"><span class="label">Campaign theme</span>${cpb(mk(p,p.brief.theme,"brief.theme"))}</div><p>${T(p,p.brief.theme,"brief.theme")}</p></div>
+    <div class="bitem"><div class="bh"><span class="label">30-word proof point</span>${cpb(mk(p,p.brief.proof,"brief.proof"))}</div><p>${T(p,p.brief.proof,"brief.proof")}</p></div>
     ${p.aiExt&&p.aiExt.angle?`<div class="bitem"><div class="bh"><span class="label">AI campaign angle</span>${cpb(mk(p,p.aiExt.angle))}</div><p>${T(p,p.aiExt.angle)}</p></div>`:""}
     ${H?`<div class="hiddenbox" style="grid-column:1/-1">Metrics card and before / after are hidden in client-safe mode.</div>`:`
     <div class="bitem"><div class="bh"><span class="label">Metrics card</span>${cpb(p.brief.card.map(x=>"• "+mk(p,x)).join("\n"))}</div><ul>${p.brief.card.map(x=>`<li>${T(p,x)}</li>`).join("")}</ul></div>
-    <div class="bitem"><div class="bh"><span class="label">CTA angle</span>${cpb(mk(p,p.brief.cta))}</div><p>${T(p,p.brief.cta)}</p></div>
-    <div class="ba"><div class="b"><div class="label">${dot("--st-dev")}Before</div><p>${T(p,p.brief.before)}</p></div><div class="a"><div class="label">${dot("--st-live")}After</div><p>${T(p,p.brief.after)}</p></div></div>`}
+    <div class="bitem"><div class="bh"><span class="label">CTA angle</span>${cpb(mk(p,p.brief.cta,"brief.cta"))}</div><p>${T(p,p.brief.cta,"brief.cta")}</p></div>
+    <div class="ba"><div class="b"><div class="label">${dot("--st-dev")}Before</div><p>${T(p,p.brief.before,"brief.before")}</p></div><div class="a"><div class="label">${dot("--st-live")}After</div><p>${T(p,p.brief.after,"brief.after")}</p></div></div>`}
   </div>
   <div class="grid g2" style="margin-top:14px">
-    <div class="card pad"><div class="label">Top metric (summary sheet)</div><p style="margin-top:6px;font-weight:500">${H?'<span class="muted">Hidden in client-safe mode</span>':T(p,p.summ.top)}</p>
+    <div class="card pad"><div class="label">Top metric (summary sheet)</div><p style="margin-top:6px;font-weight:500">${H?'<span class="muted">Hidden in client-safe mode</span>':T(p,p.summ.top,"summ.top")}</p>
       <div class="label" style="margin-top:20px">Target buyer persona</div><ul class="side-list" style="margin-top:8px">${p.persona.map(x=>`<li style="color:var(--ink-2)">${esc(x)}</li>`).join("")}</ul></div>
     <div class="card pad"><div class="label">Campaign tags</div><div class="tags" style="margin-top:8px">${p.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</div>
       <div class="label" style="margin-top:20px">Visual assets</div><p style="margin-top:6px;color:var(--ink-2)">${T(p,p.visualText)}</p>
@@ -519,7 +662,7 @@ function pitchScore(p){
   if(ps.ai){if(p.ai===ps.ai){s+=2;why.push(p.ai);}else return null;}
   if(ps.roi&&!p.roi)return null;
   const words=ps.q.toLowerCase().split(/[\s,]+/).filter(w=>w.length>1);
-  if(words.length){const hy=[pname(p),p.sub,p.industry,p.useCase,p.tags.join(" "),p.persona.join(" "),p.techs.map(t=>t.n).join(" "),mk(p,p.oneLiner),mk(p,p.solution),p.features.join(" "),aiTxt(p)].join(" ").toLowerCase();
+  if(words.length){const hy=[pname(p),p.sub,p.industry,p.useCase,p.tags.join(" "),p.persona.join(" "),p.techs.map(t=>t.n).join(" "),mk(p,p.oneLiner,"oneLiner"),mk(p,p.solution,"solution"),p.features.join(" "),aiTxt(p)].join(" ").toLowerCase();
     let hits=0;words.forEach(w=>{if(hy.includes(w)){hits++;why.push(`“${w}”`);}});if(!hits)return null;s+=hits*2;}
   if(p.roi){s+=2;why.push("Measured ROI");}
   if(p.status==="Live / Production"){s+=1;why.push("Live");}
@@ -530,7 +673,7 @@ function pitchScore(p){
 function pitchResults(){
   const R=P.map(pitchScore).filter(Boolean).sort((a,b)=>b.s-a.s||stRank(a.p)-stRank(b.p));
   const picked=S.picked.filter(id=>byId[id]);
-  const packTxt=picked.map(id=>{const p=byId[id];return [`${pname(p)} (${p.sectorName})`,mk(p,p.oneLiner),`Proof: ${mk(p,p.brief.proof)}`,hid(p)?"Key results: available on request":`Key results: ${p.brief.card.map(x=>mk(p,x)).join("; ")}`].join("\n");}).join("\n\n");
+  const packTxt=picked.map(id=>{const p=byId[id];return [`${pname(p)} (${p.sectorName})`,mk(p,p.oneLiner,"oneLiner"),`Proof: ${mk(p,p.brief.proof,"brief.proof")}`,hid(p)?"Key results: available on request":`Key results: ${p.brief.card.map(x=>mk(p,x)).join("; ")}`].join("\n");}).join("\n\n");
   const packI=COPY.push(packTxt)-1;
   const align=picked.length?picked.map(id=>byId[id]):R.slice(0,5).map(r=>r.p);
   const ps=S.pitch,secInd=ps.sector?[...new Set(P.filter(p=>p.sector===ps.sector).map(p=>p.ind7||NOT7))]:[];
@@ -539,8 +682,8 @@ function pitchResults(){
   <div class="pres">${(S.pitchAll||R.length<=10?R:R.slice(0,10)).map((r,k)=>{const p=r.p,on=picked.includes(p.id);return `<article class="pr${on?" on":""}"><span class="rank" aria-label="Rank ${k+1}">${k+1}</span>
     <div><h3><a href="${U("project-"+p.id)}" style="color:inherit;text-decoration:none">${esc(ptitle(p))}</a></h3><div class="meta" style="margin-top:2px">${esc(pclient(p))} · ${esc(p.sectorName)} · ${esc(p.sub)}</div>
     <div class="why">${r.why.map(w=>`<span class="tag t-accent">${esc(w)}</span>`).join("")}${stTag(p)}${p.conf==="Confidential"?'<span class="tag t-red">Confidential</span>':""}${ccPill(p)}</div>
-    <div class="body"><div class="blk"><div class="bh"><span class="label">Hook</span>${cpb(mk(p,p.brief.hook))}</div>${T(p,p.brief.hook)}</div>
-    <div class="blk"><div class="bh"><span class="label">Proof point</span>${cpb(mk(p,p.brief.proof))}</div>${T(p,p.brief.proof)}</div></div>
+    <div class="body"><div class="blk"><div class="bh"><span class="label">Hook</span>${cpb(mk(p,p.brief.hook,"brief.hook"))}</div>${T(p,p.brief.hook,"brief.hook")}</div>
+    <div class="blk"><div class="bh"><span class="label">Proof point</span>${cpb(mk(p,p.brief.proof,"brief.proof"))}</div>${T(p,p.brief.proof,"brief.proof")}</div></div>
     <div class="acts"><label class="chk" style="padding:0"><input type="checkbox" data-act="pick" data-k="${p.id}"${on?" checked":""}> Include in pitch pack</label><a href="${U("project-"+p.id)}" style="font-weight:500;font-size:14.5px">Open project</a></div></div></article>`;}).join("")}</div>${!S.pitchAll&&R.length>10?`<div style="display:flex;justify-content:center;margin-top:14px"><button class="btn ghost" type="button" data-act="pitchall">Show all ${R.length} matches</button></div>`:""}`
   :`<div class="empty"><b>No project fits every criterion.</b><br>Loosen one filter: try “Any use case” or remove a keyword.</div>`}
   <div class="step" style="margin-top:28px"><div class="sn${picked.length?"":" off"}">3</div><div><h2>Build the proof pack</h2><p class="sup">${picked.length?`${plural(picked.length,"project")} selected. Review the generated text, remove any you don't need, then copy the whole pack.`:"Nothing selected yet. Tick projects above or add the top 3."}</p>
@@ -575,10 +718,10 @@ function vCompare(){
   const opts=v=>`<option value="">Choose a project</option>`+SECTORS.map(s=>`<optgroup label="${esc(s.name)}">${P.filter(p=>p.sector===s.slug).map(p=>`<option value="${p.id}"${v===p.id?" selected":""}>${esc(pshort(p))}</option>`).join("")}</optgroup>`).join("");
   const hidden='<span class="muted">Hidden in client-safe mode</span>';
   const G=[["Business context",[["Sector",p=>esc(p.sectorName)],["Sub-industry",p=>esc(p.sub)],["Use case",p=>esc(p.useCase)],["Target industry",p=>esc(p.ind7||NOT7)],["Client",p=>esc(pclient(p))],["Client size",p=>T(p,p.size||"Not disclosed")],["Duration",p=>T(p,p.duration||"Not disclosed")],["Delivered by",p=>esc(p.provider)]]],
-    ["Solution & capabilities",[["One-line summary",p=>T(p,p.oneLiner)],["AI type",p=>aiTag(p)],["AI capabilities",p=>p.aiExt?`<b>${T(p,p.aiExt.useCase)}</b><ul style="padding-left:16px;list-style:disc;margin-top:6px;display:flex;flex-direction:column;gap:4px">${p.aiExt.caps.map(c=>`<li>${T(p,c)}</li>`).join("")}</ul>${p.aiExt.delivered?"":'<span class="meta">Planned with the build</span>'}`:'<span class="muted">None recorded</span>'],["Key features",p=>`<b class="num">${p.features.length}</b> features<ul style="padding-left:16px;list-style:disc;margin-top:6px;display:flex;flex-direction:column;gap:4px">${p.features.slice(0,4).map(f=>`<li>${T(p,f)}</li>`).join("")}</ul>${p.features.length>4?`<details><summary>Show all ${p.features.length}</summary><ul>${p.features.slice(4).map(f=>`<li>${T(p,f)}</li>`).join("")}</ul></details>`:""}`]]],
+    ["Solution & capabilities",[["One-line summary",p=>T(p,p.oneLiner,"oneLiner")],["AI type",p=>aiTag(p)],["AI capabilities",p=>p.aiExt?`<b>${T(p,p.aiExt.useCase)}</b><ul style="padding-left:16px;list-style:disc;margin-top:6px;display:flex;flex-direction:column;gap:4px">${p.aiExt.caps.map(c=>`<li>${T(p,c)}</li>`).join("")}</ul>${p.aiExt.delivered?"":'<span class="meta">Planned with the build</span>'}`:'<span class="muted">None recorded</span>'],["Key features",p=>`<b class="num">${p.features.length}</b> features<ul style="padding-left:16px;list-style:disc;margin-top:6px;display:flex;flex-direction:column;gap:4px">${p.features.slice(0,4).map(f=>`<li>${T(p,f)}</li>`).join("")}</ul>${p.features.length>4?`<details><summary>Show all ${p.features.length}</summary><ul>${p.features.slice(4).map(f=>`<li>${T(p,f)}</li>`).join("")}</ul></details>`:""}`]]],
     ["Technology",[["Tech stack",p=>`<div class="tags">${p.techs.map(t=>`<a class="tag" href="${U("tech","t="+encodeURIComponent(t.n))}">${esc(t.n)}</a>`).join("")||'<span class="muted">Not recorded</span>'}</div>`],["Stack as recorded",p=>`<details><summary>Show raw stack</summary><p style="margin-top:6px">${T(p,p.techRaw)}</p></details>`]]],
     ["Results & evidence",[["Status",p=>stTag(p)],["Visibility",p=>confTag(p)+" "+roiTag(p)],["Time to value",p=>T(p,p.ttv||"Not disclosed")],["Improvement",p=>hid(p)?hidden:T(p,p.kpi)],...[0,1,2,3].map(k=>[`Result ${k+1}`,p=>hid(p)?hidden:(T(p,p.metrics[k])||'<span class="gap">Not recorded</span>')]),["Visual assets",p=>T(p,p.visualText)],["Prototype",p=>p.proto?protoBtn(p,"sm"):'<span class="muted">None recorded</span>'],["Case study",p=>CS&&CS[p.id]?dlBtn(p,"sm"):'<span class="muted">None recorded</span>']]],
-    ["Sales relevance",[["Buyer persona",p=>p.persona.map(esc).join("<br>")],["Hook",p=>T(p,p.brief.hook)],["Proof point",p=>T(p,p.brief.proof)],["Campaign tags",p=>`<div class="tags">${p.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</div>`]]]];
+    ["Sales relevance",[["Buyer persona",p=>p.persona.map(esc).join("<br>")],["Hook",p=>T(p,p.brief.hook,"brief.hook")],["Proof point",p=>T(p,p.brief.proof,"brief.proof")],["Campaign tags",p=>`<div class="tags">${p.tags.map(t=>`<span class="tag">${esc(t)}</span>`).join("")}</div>`]]]];
   const cells=f=>sel.map(p=>`<td>${p?f(p):''}</td>`).join("");
   return crumbs([["Overview",U("home")],["Compare projects"]])+`<div class="ph"><div><h1>Compare projects</h1><p class="lede">Put up to three projects side by side to choose which reference to lead with. The selection is saved in the page link.</p></div>${n?`<div class="acts"><button class="btn ghost sm" type="button" data-act="share">Copy link to this comparison</button></div>`:""}</div>
   <div class="csel">${[0,1,2].map(k=>`<div class="card"><label class="label" for="cmp-${k}">Project ${k+1}</label><select id="cmp-${k}" class="inp" data-act="cmp" data-k="${k}" style="margin-top:6px">${opts(S.cmp[k])}</select>${sel[k]?`<a class="nm" href="${U("project-"+sel[k].id)}">${esc(ptitle(sel[k]))}</a><div class="tags" style="margin-top:8px">${stTag(sel[k])}${flags(sel[k])}</div>`:""}</div>`).join("")}</div>
@@ -659,6 +802,8 @@ document.addEventListener("click",e=>{
   else if(a==="ftog"){S.Q[k]=S.Q[k]==="1"?"":"1";syncURL();rerender();}
   else if(a==="more"){S.more=!(el.getAttribute("aria-expanded")==="true");if(!S.more){/* keep open if filters active */}rerender();}
   else if(a==="fx"){if(DIMS[k])setArr(k,getArr(k).filter(x=>x!==el.dataset.v));else S.Q[k]="";syncURL();rerender();toast("Filter removed");}
+  else if(a==="fsetq"){S.Q.q=el.dataset.v;syncURL();rerender();}
+  else if(a==="gkw"){gs.value=el.dataset.v;gsearch(el.dataset.v);gs.focus();}
   else if(a==="fall"){FKEYS.forEach(x=>{S.Q[x]="";});syncURL();rerender();toast("Filters cleared");}
   else if(a==="share"){syncURL();copyText(location.href,"Link copied");}
   else if(a==="fview"){S.Q.view=k==="cards"?"":k;syncURL();rerender();}
@@ -719,19 +864,15 @@ window.addEventListener("scroll",hideTip,{passive:true});
 const cmd=document.getElementById("cmd"),gs=document.getElementById("gsearch"),gr=document.getElementById("gresults");let gsel=0,gitems=[],cmdRet=null;
 function openCmd(){cmdRet=document.activeElement;cmd.hidden=false;gs.value="";gsearch("");gs.focus();}
 function closeCmd(){cmd.hidden=true;if(cmdRet&&cmdRet.focus)cmdRet.focus();}
-function gsearch(q){q=q.trim().toLowerCase();
-  if(q.length<2){gr.innerHTML=`<div class="gnone">Type at least two characters. Results cover project names, clients, sectors, technologies, tags and project stories.</div>`;gitems=[];return;}
-  gitems=P.map(p=>{let s=0,why="";const nm=pname(p).toLowerCase(),cl=pclient(p).toLowerCase();
-    if(nm.includes(q)){s+=5;why="Project name";}if(cl.includes(q)){s+=4;why=why||"Client";}
-    if(p.sub.toLowerCase().includes(q)||p.sectorName.toLowerCase().includes(q)){s+=3;why=why||"Sector";}
-    const t=p.techs.find(t=>t.n.toLowerCase().includes(q));if(t){s+=3;why=why||`Tech: ${t.n}`;}
-    const tg=p.tags.find(t=>t.toLowerCase().includes(q));if(tg){s+=2;why=why||`Tag: ${tg}`;}
-    if(!s&&mk(p,p.oneLiner+" "+p.solution).toLowerCase().includes(q)){s+=1;why="Mentioned in story";}
-    return {p,s,why};}).filter(r=>r.s).sort((a,b)=>b.s-a.s).slice(0,8);
-  const secs=SECTORS.filter(s=>s.name.toLowerCase().includes(q)||s.desc.toLowerCase().includes(q)).slice(0,3);
+function gsearch(q){q=q.trim();
+  if(q.length<2){gr.innerHTML=`<div class="gnone">Type at least two characters, or try a keyword below — things like CRM, ERP or Healthcare return every matching project, even when that exact word never appears in the text.</div>${kwChips("gkw")}`;gitems=[];return;}
+  const cluster=clusterFor(q),ql=q.toLowerCase();
+  gitems=P.map(p=>({p,...rankProject(p,q)})).filter(r=>r.score>0).sort((a,b)=>b.score-a.score).slice(0,cluster?16:8);
+  const secs=cluster?[]:SECTORS.filter(s=>s.name.toLowerCase().includes(ql)||s.desc.toLowerCase().includes(ql)).slice(0,3);
   gsel=0;
+  const pHdr=cluster?`<div class="gh">Keyword · ${esc(cluster.label)} — ${plural(gitems.length,"project")}</div>`:`<div class="gh">Projects</div>`;
   gr.innerHTML=(secs.length?`<div class="gh">Industries</div>${secs.map(s=>`<a href="${U("sector-"+s.slug)}"><b style="font-weight:600">${esc(s.name)}</b><div class="gm">${plural(P.filter(p=>p.sector===s.slug).length,"project")} · ${esc(s.desc)}</div></a>`).join("")}`:"")
-    +(gitems.length?`<div class="gh">Projects</div>${gitems.map(r=>`<a href="${U("project-"+r.p.id)}"><b style="font-weight:600">${esc(ptitle(r.p))}</b><div class="gm">${esc(r.p.sectorName)} · ${esc(r.p.useCase)} · matched on ${esc(r.why)}</div></a>`).join("")}`:(secs.length?"":`<div class="gnone">No matches for “${esc(q)}”. Try a client name, a technology (for example “Kafka”) or a sector.</div>`))
+    +(gitems.length?`${pHdr}${gitems.map(r=>`<a href="${U("project-"+r.p.id)}"><b style="font-weight:600">${cluster?esc(ptitle(r.p)):hiliteEsc(ptitle(r.p),q)}</b><div class="gm">${esc(r.p.sectorName)} · ${esc(r.p.useCase)} · ${esc(cluster?r.label:r.why)}</div>${r.excerpt?`<div class="gm gx">“${esc(r.excerpt)}”</div>`:""}</a>`).join("")}`:(secs.length?"":`<div class="gnone">No matches for “${esc(q)}”. Try a client name, a technology (for example “Kafka”), a sector, or a keyword below.</div>${kwChips("gkw")}`))
     +`<a href="${U("projects","q="+encodeURIComponent(q))}" class="gfoot">Show all results in All projects →</a>`;
   const links=[...gr.querySelectorAll("a")];links.forEach((l,i)=>l.classList.toggle("on",i===0));
 }
@@ -753,9 +894,26 @@ sbOv.addEventListener("click",closeSb);
 (function(){const r=document.documentElement;let v=null;try{v=localStorage.getItem("cc-hub-sb");}catch(e){}if(v==="min")r.setAttribute("data-sb","min");
   document.getElementById("sbmin").addEventListener("click",()=>{const min=r.getAttribute("data-sb")==="min";if(min)r.removeAttribute("data-sb");else r.setAttribute("data-sb","min");try{localStorage.setItem("cc-hub-sb",min?"full":"min");}catch(e){}});})();
 /* safe mode + theme */
-const safeBtn=document.getElementById("safe"),safeBar=document.getElementById("safebar");
-function applySafe(){safeBtn.setAttribute("aria-pressed",S.safe);safeBar.hidden=!S.safe;}
-safeBtn.addEventListener("click",()=>{S.safe=!S.safe;try{localStorage.setItem("cc-hub-safe",S.safe?"1":"0");}catch(e){}applySafe();rerender();toast(S.safe?"Client-safe mode on":"Client-safe mode off");});
+const safeAllBtn=document.getElementById("safeAll"),safeExtBtn=document.getElementById("safeExt"),safeBar=document.getElementById("safebar");
+function applySafe(){
+  const m=safeMode();
+  safeAllBtn.setAttribute("aria-pressed",String(S.safeAll));
+  safeExtBtn.setAttribute("aria-pressed",String(S.safeAll||S.safeExt));
+  safeExtBtn.disabled=S.safeAll;
+  safeExtBtn.setAttribute("aria-disabled",String(S.safeAll));
+  safeBar.hidden=m==="off";
+  if(m==="all")safeBar.textContent="Client-safe mode (all projects) is on. Client names, results and screenshots are hidden for every project, including public CodingCops work.";
+  else if(m==="ext")safeBar.textContent="Hide external names is on. Confidential client names, results and screenshots are hidden. External (non-CC) projects show only their industry and use case.";
+}
+safeAllBtn.addEventListener("click",()=>{
+  S.safeAll=!S.safeAll;try{localStorage.setItem("cc-hub-safe-all",S.safeAll?"1":"0");}catch(e){}
+  applySafe();rerender();toast(S.safeAll?"Client-safe mode on (all projects)":"Client-safe: all projects off");
+});
+safeExtBtn.addEventListener("click",()=>{
+  if(S.safeAll)return;
+  S.safeExt=!S.safeExt;try{localStorage.setItem("cc-hub-safe-ext",S.safeExt?"1":"0");}catch(e){}
+  applySafe();rerender();toast(S.safeExt?"Hide external names on":"Hide external names off");
+});
 (function(){const r=document.documentElement;let t=null;try{t=localStorage.getItem("cc-hub-theme");}catch(e){}if(t)r.setAttribute("data-theme",t);
   document.getElementById("theme").addEventListener("click",()=>{const c=r.getAttribute("data-theme")||(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light");const nx=c==="dark"?"light":"dark";r.setAttribute("data-theme",nx);try{localStorage.setItem("cc-hub-theme",nx);}catch(e){}toast(nx==="dark"?"Dark theme":"Light theme");});})();
 if(HUB_MODE==="site"){document.querySelectorAll(".nav a").forEach(a=>a.href=U(a.dataset.nav));document.querySelectorAll(".logo").forEach(lg=>lg.href=U("home"));

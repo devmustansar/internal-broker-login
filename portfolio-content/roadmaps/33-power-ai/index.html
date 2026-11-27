@@ -1,0 +1,1452 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>AI Workspace Case Study</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: a map people explore. A top bar, lenses and contents on the left, the map as the canvas, a details panel on the right,
+   a caption card for tours, full pages that open over the map, and a sales kit that slides in. Below 760px the left column becomes a drawer
+   and details open as a bottom sheet. With script off, the pages stack in order. Tokens are the CodingCops Delivery Hub's. */
+:root {
+  --bg: #F6F7FC; --surface: #FFFFFF; --surface-2: #FBFCFF; --fg: #131625; --heading: #2C3C82;
+  --text: #3A3F52; --muted: #5A6178; --line: #E1E5F2; --primary: #4156AF; --primary-soft: #EEF1FB;
+  --on-primary: #FFFFFF; --green: #23803C; --green-soft: #E7F6EC; --amber: #8A5D14; --amber-soft: #FBF1DE;
+  --teal: #2A735A; --teal-soft: #E3F2EC; --blue: #1B55D9; --blue-soft: #E6EEFF; --note: #5A6178; --note-bg: #EEF0F5;
+  --chart: #4156AF; --shot-frame: #1B1D24; --shot-line: #2B2E38; --scrim: rgba(19,22,37,.62); --shadow: 0 10px 30px rgba(28,38,84,.14);
+  --font-display: "Space Grotesk", "Helvetica Neue", Arial, sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --t-body: 1.25rem; --t-card: 1.125rem; --t-small: 1rem; --t-mono: .8125rem; --t-h2: 2.5rem; --t-h1: 4rem;
+  --bar: 3.5rem;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0E1222; --surface: #151A2E; --surface-2: #181E34; --fg: #EEF0F8; --heading: #C3CDFF;
+  --text: #CFD4E6; --muted: #98A0BA; --line: #273050; --primary: #8EA0F0; --primary-soft: #1D2547;
+  --on-primary: #0E1222; --green: #5BCB7C; --green-soft: #12291C; --amber: #E2B05A; --amber-soft: #2B2111;
+  --teal: #5FC7A0; --teal-soft: #11281F; --blue: #7FA4FF; --blue-soft: #14224A; --note: #A9B0C8; --note-bg: #1E2438;
+  --chart: #7385E0; --shot-frame: #05070E; --shot-line: #2A3252; --scrim: rgba(0,0,0,.72); --shadow: 0 10px 30px rgba(0,0,0,.45); color-scheme: dark; } }
+:root[data-theme="dark"] {
+  --bg: #0E1222; --surface: #151A2E; --surface-2: #181E34; --fg: #EEF0F8; --heading: #C3CDFF;
+  --text: #CFD4E6; --muted: #98A0BA; --line: #273050; --primary: #8EA0F0; --primary-soft: #1D2547;
+  --on-primary: #0E1222; --green: #5BCB7C; --green-soft: #12291C; --amber: #E2B05A; --amber-soft: #2B2111;
+  --teal: #5FC7A0; --teal-soft: #11281F; --blue: #7FA4FF; --blue-soft: #14224A; --note: #A9B0C8; --note-bg: #1E2438;
+  --chart: #7385E0; --shot-frame: #05070E; --shot-line: #2A3252; --scrim: rgba(0,0,0,.72); --shadow: 0 10px 30px rgba(0,0,0,.45); color-scheme: dark; }
+
+* { box-sizing: border-box; }
+html { font-size: 16px; }
+body { background: var(--bg); color: var(--text); font-family: var(--font-body); font-size: var(--t-body); line-height: 1.4; }
+h1, h2, h3, p, ul, ol, dl, dd, figure, blockquote { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; border-radius: 4px; }
+.mono { font-family: var(--font-mono); }
+b, strong { color: var(--fg); font-weight: 600; }
+
+/* ---------- Top bar ---------- */
+.topbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; display: flex; align-items: center; gap: .9rem; min-height: var(--bar);
+  padding-block: .4rem; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  background: var(--surface); border-bottom: 1px solid var(--line); }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface); }
+.logo { display: block; flex: none; height: 1.75rem; width: auto; }
+.logo-dark { display: none; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .logo-light { display: none; } :root:not([data-theme="light"]) .logo-dark { display: block; } }
+:root[data-theme="dark"] .logo-light { display: none; }
+:root[data-theme="dark"] .logo-dark { display: block; }
+.bar-title { font-family: var(--font-mono); font-size: .75rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.bar-gap { flex: 1; }
+.badge { font-family: var(--font-mono); font-size: .6875rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--amber); background: var(--amber-soft); padding: .25rem .55rem; border-radius: 4px; white-space: nowrap; }
+.counter { font-family: var(--font-mono); font-size: .875rem; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ibtn { display: inline-grid; place-items: center; width: 2.25rem; height: 2.25rem; flex: none; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); cursor: pointer; color: var(--text); }
+.ibtn:hover { border-color: var(--primary); color: var(--primary); }
+.ibtn svg { width: 1.1rem; height: 1.1rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.nojs-hide { display: none; }
+.js .nojs-hide { display: inline-grid; }
+.js .counter.nojs-hide { display: inline; }
+.js p.nojs-hide { display: block; }
+
+/* ---------- Settings panel ---------- */
+.settings { position: fixed; z-index: 30; top: calc(var(--bar) + env(safe-area-inset-top, 0px) + .4rem); right: max(16px, env(safe-area-inset-right, 0px)); width: min(21rem, calc(100vw - 32px));
+  background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); padding: .5rem; display: grid; gap: .15rem; font-size: 1rem; }
+.settings h2 { font-family: var(--font-mono); font-size: .6875rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); padding: .5rem .6rem .3rem; }
+.set-row { display: grid; grid-template-columns: 1fr auto; gap: .2rem 1rem; align-items: center; padding: .6rem; border-radius: 8px; }
+.set-row b { font-weight: 600; font-size: .9375rem; }
+.set-row small { grid-column: 1; font-size: .8125rem; color: var(--muted); line-height: 1.35; }
+.switch { grid-row: 1 / span 2; grid-column: 2; position: relative; width: 2.75rem; height: 1.5rem; border-radius: 999px; border: 1px solid var(--line); background: var(--note-bg); cursor: pointer; padding: 0; }
+.switch::after { content: ""; position: absolute; top: 2px; left: 2px; width: 1.125rem; height: 1.125rem; border-radius: 50%; background: var(--surface); border: 1px solid var(--muted); transition: transform .15s ease; }
+.switch[aria-checked="true"] { background: var(--primary); border-color: var(--primary); }
+.switch[aria-checked="true"]::after { transform: translateX(1.25rem); border-color: var(--surface); }
+
+/* ---------- Screens: stacked (default, phone, print, no script) ---------- */
+.viewport { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.stage { max-width: 62rem; margin: 0 auto; }
+.screen { padding-block: 2.2rem; border-bottom: 1px solid var(--line); display: grid; gap: 1.4rem; align-content: start; scroll-margin-top: calc(var(--bar) + 8px); }
+.sh { display: grid; grid-template-columns: auto 1fr; gap: 0 1.4rem; align-items: start; }
+.num { font-family: var(--font-display); font-weight: 700; font-size: 4rem; line-height: .88; letter-spacing: -.04em; color: var(--primary); font-variant-numeric: tabular-nums; }
+.st { display: grid; gap: .4rem; padding-left: 1.25rem; border-left: 3px solid var(--primary); border-image: linear-gradient(180deg, var(--primary), var(--green)) 1; min-width: 0; }
+.kicker { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .7rem; font-family: var(--font-mono); font-size: var(--t-mono); font-weight: 500; letter-spacing: .14em; text-transform: uppercase; color: var(--primary); }
+h2 { font-family: var(--font-display); font-weight: 600; font-size: var(--t-h2); line-height: 1.1; letter-spacing: -.015em; color: var(--fg); text-wrap: balance; }
+.sub { color: var(--muted); max-width: 60ch; }
+.body { display: grid; gap: 1.4rem; min-width: 0; }
+.body > * { min-width: 0; }
+.col { display: grid; gap: 1rem; align-content: start; min-width: 0; }
+.foot { font-size: .875rem; color: var(--muted); }
+
+.tag { display: inline-flex; align-items: center; gap: .4em; font-family: var(--font-mono); font-size: .6875rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; padding: .15rem .5rem; border-radius: 4px; white-space: nowrap; line-height: 1.5; }
+.tag::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.tag.live { color: var(--green); background: var(--green-soft); }
+.tag.stg { color: var(--blue); background: var(--blue-soft); }
+.tag.plan, .tag.idea { color: var(--note); background: var(--note-bg); }
+.tag.proto { color: var(--amber); background: var(--amber-soft); }
+.tag.int { color: var(--primary); background: var(--primary-soft); }
+.tag.illus { color: var(--teal); background: var(--teal-soft); }
+
+.pts { display: grid; gap: .75rem; }
+.pts li { position: relative; padding-left: 1.4rem; }
+.pts li::before { content: "\203A"; position: absolute; left: .15rem; top: -.08em; color: var(--primary); font-weight: 700; font-size: 1.1em; }
+.cards { display: grid; gap: .75rem; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: .9rem 1.1rem; display: grid; gap: .35rem; align-content: start; min-width: 0; font-size: var(--t-card); line-height: 1.38; }
+.card .k { font-family: var(--font-mono); font-size: var(--t-mono); font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--primary); display: flex; flex-wrap: wrap; align-items: center; gap: .4rem .6rem; }
+.card h3 { font-family: var(--font-display); font-weight: 600; font-size: 1.25rem; line-height: 1.2; color: var(--fg); }
+.card.accent { border-left: 3px solid var(--primary); }
+.card.go { border-left: 3px solid var(--green); } .card.go .k { color: var(--green); }
+.card.warn { border-left: 3px solid var(--amber); } .card.warn .k { color: var(--amber); }
+.callout { background: var(--primary-soft); border-radius: 10px; padding: .8rem 1.1rem; font-size: var(--t-card); color: var(--text); }
+.callout.go { background: var(--green-soft); }
+
+/* Screenshots in a neutral browser frame */
+.shot { display: grid; gap: .5rem; min-width: 0; }
+.frame { display: block; width: 100%; padding: 0; border: 1px solid var(--shot-line); border-radius: 10px; background: var(--shot-frame); overflow: hidden; box-shadow: var(--shadow); cursor: zoom-in; text-align: left; }
+.chrome { display: flex; gap: 5px; padding: 7px 10px; }
+.chrome i { width: 7px; height: 7px; border-radius: 50%; background: var(--shot-line); }
+.frame img { display: block; width: 100%; height: auto; }
+
+.shot figcaption { font-size: .875rem; color: var(--muted); line-height: 1.45; }
+.shot figcaption .tag { margin-right: .45em; }
+
+/* Title screen */
+.eyebrow { font-family: var(--font-mono); font-size: var(--t-mono); font-weight: 500; letter-spacing: .16em; text-transform: uppercase; color: var(--primary); }
+h1 { font-family: var(--font-display); font-weight: 700; font-size: var(--t-h1); line-height: 1.02; letter-spacing: -.025em; color: var(--heading); text-wrap: balance; }
+h1 em { font-style: normal; color: var(--green); }
+.lede { font-size: 1.5rem; color: var(--fg); max-width: 34em; line-height: 1.3; }
+.stats { display: grid; gap: .75rem; }
+.stat { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: .9rem 1.1rem; display: grid; gap: .15rem; }
+.stat dt { font-family: var(--font-mono); font-size: .75rem; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.stat dd { font-family: var(--font-display); font-weight: 600; font-size: 1.75rem; color: var(--heading); line-height: 1.15; }
+.hint { font-family: var(--font-mono); font-size: .8125rem; color: var(--muted); }
+.hint kbd { font: inherit; border: 1px solid var(--line); border-radius: 4px; padding: 0 .35em; background: var(--surface); }
+
+/* Diagrams (inline SVG coloured from the tokens) */
+.dia { display: block; width: 100%; height: auto; overflow: visible; }
+.dia .box { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+.dia .box.hi { stroke: var(--primary); stroke-width: 2; }
+.dia .band { fill: var(--primary-soft); stroke: none; }
+.dia .t { fill: var(--fg); font-family: var(--font-display); font-weight: 600; font-size: 16px; }
+.dia .s { fill: var(--muted); font-family: var(--font-body); font-size: 12.5px; }
+.dia .l { fill: var(--muted); font-family: var(--font-mono); font-size: 11px; letter-spacing: .04em; }
+.dia .arr { stroke: var(--muted); stroke-width: 1.5; fill: none; }
+.dia .arr.hi { stroke: var(--primary); stroke-width: 2; }
+.dia .ah { fill: var(--muted); } .dia .ah.hi { fill: var(--primary); }
+.dia .tg { font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: .08em; }
+.dia .tg.live { fill: var(--green); } .dia .tgb.live { fill: var(--green-soft); }
+.dia .tg.stg { fill: var(--blue); } .dia .tgb.stg { fill: var(--blue-soft); }
+.dia .bar { fill: var(--chart); }
+.dia .grid { stroke: var(--line); stroke-width: 1; }
+.dia .ax { fill: var(--muted); font-family: var(--font-mono); font-size: 11px; }
+.dia .val { fill: var(--fg); font-family: var(--font-mono); font-size: 11px; font-weight: 600; }
+.dia .ph1 { fill: var(--teal-soft); } .dia .ph2 { fill: var(--primary-soft); } .dia .phg { fill: var(--note-bg); }
+.dia .pht { font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: .06em; fill: var(--muted); }
+.dia .ms { fill: var(--primary); stroke: var(--surface); stroke-width: 2; }
+.dia .ms.fut { fill: var(--surface); stroke: var(--primary); }
+.dia .msl { stroke: var(--muted); stroke-width: 1; opacity: .5; }
+.dia .mst { fill: var(--fg); font-family: var(--font-body); font-size: 13px; font-weight: 500; }
+.dia .msd { fill: var(--muted); font-family: var(--font-mono); font-size: 11px; }
+.dia .today { stroke: var(--fg); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.figcap { font-size: .875rem; color: var(--muted); }
+
+/* Two layers */
+.layers { display: grid; gap: .6rem; }
+.layer { border-radius: 10px; padding: 1rem 1.2rem; display: grid; gap: .5rem; border: 1px solid var(--line); background: var(--surface); }
+.layer.base { background: var(--primary-soft); border-color: var(--primary); border-width: 2px; }
+.layer h3 { font-family: var(--font-display); font-weight: 600; font-size: 1.375rem; color: var(--fg); }
+.layer p { font-size: var(--t-small); color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: .4rem; }
+.chip { font-size: .9375rem; padding: .25rem .65rem; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); }
+.layer.base .chip { background: var(--surface); }
+.tests { counter-reset: t; display: grid; gap: .55rem; }
+.tests li { counter-increment: t; display: grid; grid-template-columns: 2rem 1fr; gap: .1rem .6rem; align-items: baseline; }
+.tests li::before { content: counter(t); grid-row: 1 / span 2; display: inline-grid; place-items: center; width: 1.75rem; height: 1.75rem; border-radius: 50%; background: var(--primary); color: var(--on-primary); font-family: var(--font-mono); font-size: .8125rem; font-weight: 600; align-self: start; margin-top: .1rem; }
+.tests b { font-family: var(--font-display); font-size: 1.1875rem; }
+.tests span { grid-column: 2; font-size: var(--t-small); color: var(--muted); line-height: 1.35; }
+
+/* Prep brief illustration */
+.brief { background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--teal); border-radius: 10px; padding: 1rem 1.2rem; display: grid; gap: .7rem; font-size: 1rem; box-shadow: var(--shadow); }
+.brief-h { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem; }
+.brief-h b { font-family: var(--font-display); font-size: 1.1875rem; }
+.brief-meta { font-size: .875rem; color: var(--muted); }
+.brief dl { display: grid; gap: .55rem; }
+.brief dt { font-family: var(--font-mono); font-size: .75rem; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--teal); }
+.brief dd { display: grid; gap: .2rem; line-height: 1.35; }
+.src { font-family: var(--font-mono); font-size: .75rem; color: var(--muted); white-space: nowrap; }
+
+/* Test score rows, conversations, objections */
+.score { display: grid; gap: .3rem; font-size: .9375rem; line-height: 1.35; }
+.score li { display: grid; grid-template-columns: 9.2rem 1fr; gap: .6rem; }
+.score li b { font-weight: 600; font-size: .875rem; color: var(--primary); }
+.rows { display: grid; gap: .55rem; }
+.row { display: grid; gap: .3rem 1.2rem; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: .7rem 1.1rem; font-size: 1.0625rem; line-height: 1.35; align-items: center; }
+.row q { color: var(--fg); font-weight: 500; quotes: "\201C" "\201D"; }
+.row .k { font-family: var(--font-mono); font-size: .75rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--primary); }
+.quote { background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--green); border-radius: 10px; padding: 1rem 1.3rem; font-size: 1.1875rem; line-height: 1.4; color: var(--fg); }
+.quote cite { display: block; margin-top: .5rem; font-style: normal; font-family: var(--font-mono); font-size: .75rem; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.said { display: grid; gap: .5rem; }
+.said li { background: var(--surface); border: 1px solid var(--line); border-radius: 14px 14px 14px 3px; padding: .6rem 1rem; font-size: 1.125rem; color: var(--fg); justify-self: start; }
+.qs { display: grid; gap: .45rem; font-size: 1.0625rem; counter-reset: q; }
+.qs li { counter-increment: q; display: grid; grid-template-columns: 1.6rem 1fr; }
+.qs li::before { content: counter(q) "."; font-family: var(--font-mono); color: var(--primary); font-weight: 600; }
+.obj { display: grid; gap: .45rem; }
+.obj li { display: grid; gap: .15rem; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: .55rem 1rem; font-size: 1rem; line-height: 1.35; }
+.obj b { font-size: 1rem; }
+.obj span { color: var(--text); }
+.steps { display: grid; gap: .5rem; counter-reset: s; }
+.step { counter-increment: s; position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: .6rem .9rem; display: grid; gap: .15rem; font-size: .9375rem; line-height: 1.3; color: var(--muted); }
+.step b { font-family: var(--font-display); font-size: 1.125rem; display: flex; align-items: center; gap: .5rem; }
+.step b::before { content: counter(s); display: inline-grid; place-items: center; width: 1.4rem; height: 1.4rem; border-radius: 50%; background: var(--primary); color: var(--on-primary); font-family: var(--font-mono); font-size: .75rem; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr)); gap: .6rem; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: .7rem .9rem; display: grid; gap: .35rem; justify-items: start; }
+.tile b { font-family: var(--font-display); font-size: 1.125rem; }
+.tile small { font-size: .8125rem; color: var(--muted); }
+.meter { display: grid; gap: .5rem; }
+.meter-big { font-family: var(--font-display); font-weight: 700; font-size: 3.4rem; line-height: 1; color: var(--heading); letter-spacing: -.03em; }
+.meter-track { position: relative; height: 14px; border-radius: 4px; background: var(--note-bg); margin-top: 1.3rem; }
+.meter-fill { position: absolute; inset: 0 auto 0 0; width: 93%; background: var(--chart); border-radius: 4px; }
+.meter-gate { position: absolute; left: 80%; top: -6px; bottom: -6px; width: 2px; background: var(--fg); }
+.meter-gate span { position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); white-space: nowrap; font-family: var(--font-mono); font-size: .6875rem; font-weight: 600; color: var(--fg); padding-bottom: 2px; }
+.do li::before { content: "\2713"; color: var(--green); }
+.dont li::before { content: "\2715"; color: var(--amber); font-size: .9em; top: .05em; }
+
+/* Presenter notes */
+.notes { display: none; background: var(--amber-soft); border-left: 3px solid var(--amber); border-radius: 8px; padding: .8rem 1.1rem; font-size: 1rem; line-height: 1.45; color: var(--text); }
+.notes::before { content: "// Presenter notes"; display: block; font-family: var(--font-mono); font-size: .6875rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--amber); margin-bottom: .3rem; }
+.notes b { color: var(--fg); }
+.shownotes:not(.deck):not(.anon) .notes { display: block; }
+.anon [data-internal] { display: none !important; }
+.notesbar { display: none; }
+.rail { display: none; }
+
+/* ---------- Lightbox ---------- */
+.lightbox { position: fixed; inset: 0; z-index: 40; background: var(--scrim); display: grid; grid-template-rows: 1fr auto; gap: .6rem; place-items: center; padding: max(16px, env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) max(16px, env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+.lightbox img { max-width: 100%; max-height: calc(100vh - 6rem); border-radius: 8px; border: 1px solid var(--shot-line); background: var(--shot-frame); min-height: 0; object-fit: contain; }
+.lb-bar { display: flex; align-items: center; gap: .8rem; color: #fff; font-size: .9375rem; max-width: 100%; }
+.lb-bar span { min-width: 0; }
+.lb-bar .ibtn { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.3); color: #fff; }
+
+/* ---------- Narrow and print ---------- */
+@media (max-width: 759px) {
+  :root { --t-h2: 1.7rem; --t-h1: 2.3rem; --t-body: 1.0625rem; --t-card: 1rem; --t-small: .9375rem; --t-mono: .75rem; }
+  .num { font-size: 2.6rem; } .sh { gap: 0 .9rem; } .st { padding-left: .9rem; }
+  .lede { font-size: 1.2rem; }
+  .score li { grid-template-columns: 1fr; gap: 0; }
+  .bar-title { display: none; }
+  .logo { height: 1.2rem; } .topbar { gap: .45rem; } .hint { display: none !important; }
+  .xscroll { overflow-x: auto; } .xscroll .dia { min-width: 46rem; }
+}
+@media (prefers-reduced-motion: reduce) { .switch::after { transition: none; } }
+/* ---------- App: a map people explore. Side lenses, canvas, details panel, tour caption, drill-down panels, sales kit ---------- */
+.tabs { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; flex: none; }
+.tbtn { font-family: var(--font-mono); font-size: .75rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; padding: .5rem .8rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); cursor: pointer; white-space: nowrap; }
+.tbtn:hover { border-color: var(--primary); color: var(--primary); }
+.tbtn.pri { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.tbtn.pri:hover { color: var(--on-primary); filter: brightness(1.08); }
+.tbtn[aria-pressed="true"] { background: var(--primary-soft); border-color: var(--primary); color: var(--primary); }
+.tbtn.kitb { border-color: var(--amber); color: var(--amber); }
+#menu { display: none; }
+.app { display: none; }
+.js .app { display: grid; grid-template-columns: 15rem 1fr; position: fixed; inset: calc(var(--bar) + env(safe-area-inset-top, 0px)) 0 0 0; }
+html.js, .js body { height: 100%; overflow: hidden; }
+.side { overflow: auto; border-right: 1px solid var(--line); background: var(--surface); padding: .9rem .8rem 2rem; display: grid; gap: .35rem; align-content: start; font-size: .9375rem; }
+.side h2 { font-family: var(--font-mono); font-size: .6875rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); line-height: 1.4; margin-top: .7rem; }
+.side h2:first-child { margin-top: 0; }
+.side label { display: grid; gap: .15rem; font-family: var(--font-mono); font-size: .6875rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+.side select { font: 400 .9375rem var(--font-body); color: var(--fg); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: .35rem .4rem; }
+.side .chk { display: flex; align-items: flex-start; gap: .5rem; font: 400 .9375rem/1.3 var(--font-body); letter-spacing: 0; text-transform: none; color: var(--text); padding: .2rem 0; }
+.side .chk input { margin-top: .2rem; accent-color: var(--primary); }
+.nav { display: grid; gap: 1px; }
+.nav button { display: flex; align-items: center; gap: .5rem; text-align: left; border: 0; background: none; padding: .38rem .5rem; border-radius: 6px; cursor: pointer; font-size: .9375rem; line-height: 1.25; color: var(--text); }
+.nav button::before { content: ""; width: 6px; height: 6px; border-radius: 2px; background: var(--primary); flex: none; }
+.nav button.play::before { content: "\25B8"; width: auto; height: auto; background: none; color: var(--green); font-size: .8rem; }
+.nav button:hover { background: var(--primary-soft); color: var(--fg); }
+.nav button[aria-current="true"] { background: var(--primary-soft); color: var(--fg); font-weight: 600; }
+.canvas { position: relative; overflow: hidden; background: var(--bg); min-width: 0; }
+#map { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+#map.drag { cursor: grabbing; }
+.hintbar { position: absolute; top: .7rem; left: 50%; transform: translateX(-50%); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: .3rem .9rem; font-family: var(--font-mono); font-size: .75rem; color: var(--muted); white-space: nowrap; max-width: calc(100% - 2rem); overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.zoom { position: absolute; left: .8rem; bottom: .8rem; display: grid; gap: .3rem; }
+.zoom .ibtn { font-family: var(--font-mono); font-size: .8125rem; font-weight: 600; }
+.legend { position: absolute; left: 3.9rem; bottom: .8rem; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: .55rem .8rem; font-size: .8125rem; display: grid; gap: .22rem; color: var(--text); }
+.legend b { font-family: var(--font-mono); font-size: .625rem; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.legend span { display: flex; align-items: center; gap: .5rem; }
+.legend svg { width: 2.1rem; height: .9rem; flex: none; overflow: visible; }
+.legend i { width: .8rem; height: .8rem; border-radius: 3px; flex: none; margin: 0 .65rem; }
+
+/* map marks */
+.zone { fill: var(--surface-2); stroke: var(--line); stroke-width: 1.5; }
+.zone.z-gov { fill: var(--primary-soft); stroke: none; }
+.zone.z-mi { stroke-dasharray: 0; }
+.zl { font-family: var(--font-mono); font-size: 13px; font-weight: 600; letter-spacing: .12em; fill: var(--muted); text-transform: uppercase; }
+.zt { font-family: var(--font-display); font-size: 22px; font-weight: 600; fill: var(--fg); }
+.gz { cursor: pointer; }
+.node rect.nb { fill: var(--surface); stroke: var(--line); stroke-width: 1.5; }
+.node { cursor: pointer; }
+.node:hover rect.nb { stroke: var(--primary); }
+.node .nt { font-family: var(--font-display); font-size: 17px; font-weight: 600; fill: var(--fg); }
+.node .ns { font-family: var(--font-body); font-size: 12.5px; fill: var(--muted); }
+  .node .nst { font-family: var(--font-mono); font-size: 9.5px; font-weight: 600; letter-spacing: .08em; }
+.node .bar { fill: var(--green); } .node.s-stg .bar { fill: var(--blue); } .node.s-plan .bar { fill: var(--note); }
+.node .nst { fill: var(--green); } .node.s-stg .nst { fill: var(--blue); } .node.s-plan .nst { fill: var(--note); }
+.node.s-plan rect.nb { stroke-dasharray: 5 4; }
+.node.sel rect.nb { stroke: var(--primary); stroke-width: 3; }
+.node.lit rect.nb { stroke: var(--primary); stroke-width: 2.2; fill: var(--primary-soft); }
+.edge path.ep { fill: none; stroke: var(--primary); stroke-width: 2; }
+.edge.k-ret path.ep { stroke: var(--green); stroke-dasharray: 7 5; }
+.edge.k-plan path.ep { stroke: var(--note); stroke-dasharray: 2 5; stroke-linecap: round; }
+.edge path.hit { fill: none; stroke: transparent; stroke-width: 16; cursor: pointer; }
+.edge .ahd { fill: var(--primary); } .edge.k-ret .ahd { fill: var(--green); } .edge.k-plan .ahd { fill: var(--note); }
+.edge.sel path.ep, .edge.lit path.ep { stroke-width: 3.5; }
+.gate { cursor: pointer; }
+.gate rect { fill: var(--surface); stroke: var(--primary); stroke-width: 1.8; }
+.gate.lock rect { stroke: var(--green); fill: var(--green-soft); stroke-width: 2.2; }
+.gate text { font-family: var(--font-mono); font-size: 11.5px; font-weight: 600; fill: var(--fg); }
+.gate path { fill: none; stroke: var(--primary); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.gate.lock path { stroke: var(--green); }
+.dim { opacity: .16; }
+.far .ns, .far .nst { display: none; }
+.far .node .nt { transform: translateY(9px); }
+#map .node, #map .edge, #map .gz { transition: opacity .2s ease; }
+
+/* details panel */
+.detail { position: absolute; top: 0; right: 0; bottom: 0; width: min(23.5rem, 100%); background: var(--surface); border-left: 1px solid var(--line); box-shadow: var(--shadow); overflow: auto; padding: 1rem 1.2rem 7rem; display: grid; gap: .8rem; align-content: start; font-size: 1rem; line-height: 1.45; z-index: 6; }
+.detail .dk { display: flex; align-items: center; justify-content: space-between; gap: .5rem; font-family: var(--font-mono); font-size: .6875rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.detail h3 { font-family: var(--font-display); font-weight: 600; font-size: 1.5rem; line-height: 1.15; color: var(--fg); }
+.detail .tags { display: flex; flex-wrap: wrap; gap: .35rem; }
+.detail h4 { font-family: var(--font-mono); font-size: .6875rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--primary); margin: .2rem 0 -.4rem; }
+.detail h4::before { content: "// "; }
+.detail .say { border-left: 3px solid var(--green); background: var(--green-soft); border-radius: 0 8px 8px 0; padding: .55rem .8rem; color: var(--fg); }
+.detail .proof { font-size: .9375rem; color: var(--muted); }
+.lnk { display: flex; flex-wrap: wrap; gap: .35rem; }
+.lnk button, .golink { font: 500 .875rem var(--font-body); border: 1px solid var(--line); background: var(--surface-2); color: var(--text); border-radius: 999px; padding: .2rem .7rem; cursor: pointer; }
+.lnk button:hover, .golink:hover { border-color: var(--primary); color: var(--primary); }
+.lnk button.pl { border-style: dashed; }
+.golink { border-radius: 8px; padding: .45rem .8rem; justify-self: start; border-color: var(--primary); color: var(--primary); background: var(--surface); }
+.tst { display: grid; gap: .25rem; font-size: .9375rem; }
+.tst li { display: grid; grid-template-columns: 1.2rem 1fr; }
+.tst li::before { content: "\2713"; color: var(--green); font-weight: 700; }
+.tst li.no::before { content: "\2192"; color: var(--note); }
+.tst li.no { color: var(--muted); }
+
+/* tour caption */
+.caption { position: fixed; left: 50%; bottom: max(1rem, env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); width: min(44rem, calc(100vw - 2rem)); z-index: 26; background: var(--surface); border: 2px solid var(--primary); border-radius: 14px; box-shadow: var(--shadow); padding: .8rem 1.1rem .9rem; display: grid; gap: .35rem; }
+.caption .ck { font-family: var(--font-mono); font-size: .6875rem; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--primary); }
+.caption h3 { font-family: var(--font-display); font-size: 1.3125rem; font-weight: 600; color: var(--fg); line-height: 1.2; }
+.caption p { font-size: 1rem; line-height: 1.4; }
+.caption .cn { display: none; font-size: .9375rem; background: var(--amber-soft); border-radius: 6px; padding: .4rem .6rem; }
+.shownotes:not(.anon) .caption .cn:not(:empty) { display: block; }
+.caption .cb { display: flex; gap: .4rem; align-items: center; margin-top: .2rem; }
+.caption .cb span { flex: 1; }
+.present .side, .present .hintbar, .present .legend, .present .zoom { display: none; }
+.present .app { grid-template-columns: 1fr; }
+.present .caption { width: min(56rem, calc(100vw - 2rem)); }
+.present .caption h3 { font-size: 1.75rem; } .present .caption p { font-size: 1.25rem; }
+
+/* drill-down panels */
+.panels { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.js .panels { position: fixed; inset: calc(var(--bar) + env(safe-area-inset-top, 0px)) 0 0 0; z-index: 12; background: var(--bg); overflow: auto; padding-bottom: 11rem; }
+.panels .stage { max-width: 73rem; margin: 0 auto; }
+.back { display: none; }
+.js .back { display: inline-block; margin-top: 1rem; }
+.js .panels .screen { display: none; border-bottom: 0; padding-block: 1.2rem 2rem; }
+.js .panels .screen.on { display: grid; }
+.screen .num { display: none; } .screen .sh { grid-template-columns: 1fr; }
+.shownotes:not(.anon) .screen .notes { display: block; }
+@media (min-width: 900px) {
+  .body.c2 { grid-template-columns: 1fr 1fr; } .body.c46 { grid-template-columns: 27rem 1fr; } .body.c64 { grid-template-columns: 1fr 27rem; } .body.c73 { grid-template-columns: 1fr 22rem; }
+  .cards.g2 { grid-template-columns: 1fr 1fr; } .cards.g3 { grid-template-columns: repeat(3, 1fr); } .stats { grid-template-columns: repeat(3, 1fr); }
+  .row { grid-template-columns: 9.5rem 1.15fr 1fr; } .span { grid-column: 1 / -1; }
+  .body > * { align-self: start; } .body.eq > * { align-self: stretch; }
+  .body.lg .card { font-size: 1.25rem; padding: 1.1rem 1.3rem; } .body.lg .pts { font-size: 1.25rem; } .body.lg .said li { font-size: 1.25rem; }
+  .frame.clip img { height: var(--clip, 190px); object-fit: cover; object-position: top left; }
+  #tests .frame.clip { --clip: 172px; } #delivery .frame.clip { --clip: 150px; } #quality .frame.clip { --clip: 200px; }
+}
+.xscroll { overflow-x: auto; } .xscroll .dia { min-width: 46rem; }
+
+/* prep brief builder */
+.bld { display: grid; gap: .5rem; }
+.bld .srcs { display: grid; gap: .4rem; }
+.tog { display: grid; grid-template-columns: auto 1fr; gap: .1rem .7rem; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: .55rem .8rem; cursor: pointer; font-size: 1rem; }
+.tog input { grid-row: 1 / span 2; width: 1.1rem; height: 1.1rem; accent-color: var(--primary); }
+.tog b { font-family: var(--font-display); font-size: 1.0625rem; } .tog small { grid-column: 2; font-size: .8125rem; color: var(--muted); }
+.tog.on { border-color: var(--primary); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; background: var(--surface); padding: .4rem .8rem; cursor: pointer; font-size: .9375rem; }
+.seg button[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); }
+.brief .gen { color: var(--muted); font-style: italic; }
+.brief dd span.new { animation: flash 1s ease; }
+@keyframes flash { from { background: var(--teal-soft); } to { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .brief dd span.new { animation: none; } #map .node, #map .edge, #map .gz { transition: none; } }
+.meterline { font-family: var(--font-mono); font-size: .8125rem; color: var(--muted); }
+
+/* sales kit pane */
+.kit { position: fixed; top: calc(var(--bar) + env(safe-area-inset-top, 0px)); right: 0; bottom: 0; width: min(30rem, 100%); z-index: 24; background: var(--surface); border-left: 2px solid var(--amber); box-shadow: var(--shadow); display: grid; grid-template-rows: auto auto 1fr; }
+.kit-h { display: flex; align-items: center; justify-content: space-between; padding: .8rem 1.1rem .4rem; }
+.kit-h b { font-family: var(--font-display); font-size: 1.25rem; }
+.kit-t { display: flex; flex-wrap: wrap; gap: .3rem; padding: 0 1.1rem .7rem; border-bottom: 1px solid var(--line); }
+.kit-t button { font-family: var(--font-mono); font-size: .6875rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; border: 1px solid var(--line); background: var(--surface); border-radius: 999px; padding: .3rem .7rem; cursor: pointer; color: var(--text); }
+.kit-t button[aria-selected="true"] { background: var(--amber-soft); border-color: var(--amber); color: var(--amber); }
+.kit-b { overflow: auto; padding: 1rem 1.1rem 8rem; display: grid; gap: .7rem; align-content: start; font-size: 1rem; line-height: 1.4; }
+.kcard { border: 1px solid var(--line); border-radius: 10px; padding: .7rem .9rem; display: grid; gap: .35rem; background: var(--surface-2); }
+.kcard b { font-size: 1.0625rem; }
+.kcard .som { justify-self: start; font: 600 .75rem var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--primary); background: none; border: 1px solid var(--primary); border-radius: 6px; padding: .25rem .55rem; cursor: pointer; }
+.kcard .som:hover { background: var(--primary); color: var(--on-primary); }
+.ptab { width: 100%; border-collapse: collapse; font-size: .9375rem; }
+.ptab td { padding: .45rem .3rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+.ptab td:nth-child(2) { color: var(--fg); font-weight: 600; }
+.ptab td:last-child { font-family: var(--font-mono); font-size: .75rem; color: var(--muted); white-space: nowrap; }
+
+@media (max-width: 759px) {
+  .js .app { grid-template-columns: 1fr; }
+  .side { position: fixed; z-index: 22; top: calc(var(--bar) + env(safe-area-inset-top, 0px)); bottom: 0; left: 0; width: min(17rem, 85vw); transform: translateX(-105%); box-shadow: var(--shadow); }
+  .menuopen .side { transform: none; }
+  #menu { display: inline-grid; }
+  .legend, .hintbar, .tb-wide { display: none; }
+  .detail { top: auto; left: 0; width: 100%; max-height: 58%; border-left: 0; border-top: 2px solid var(--primary); border-radius: 14px 14px 0 0; padding-bottom: 2rem; }
+  .tbtn { padding: .45rem .55rem; font-size: .6875rem; }
+}
+@media print { html.js, .js body { height: auto; overflow: visible; } .js .app, .topbar, .kit, .caption, .settings, .lightbox, .back { display: none !important; } .js .panels { position: static; display: block !important; } .js .panels .screen { display: grid !important; } }
+
+/* legend as one strip under the map; top bar that survives a narrow window */
+.legend { left: 3.9rem; right: .8rem; bottom: .7rem; display: flex; flex-wrap: wrap; align-items: center; gap: .15rem 1.1rem; padding: .4rem .8rem; width: fit-content; max-width: calc(100% - 4.7rem); }
+.legend span { white-space: nowrap; }
+.legend svg { width: 1.9rem; height: .9rem; }
+.legend svg.ic { width: 1.1rem; height: 1.1rem; }
+.legend i { margin: 0; width: .35rem; height: .95rem; border-radius: 2px; }
+.lg-f { fill: none; stroke: var(--primary); stroke-width: 2; } .lg-r { fill: none; stroke: var(--green); stroke-width: 2; stroke-dasharray: 5 4; } .lg-p { fill: none; stroke: var(--note); stroke-width: 2; stroke-dasharray: 1 5; stroke-linecap: round; }
+.lg-lock { fill: none; stroke: var(--green); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; } .lg-auto { fill: none; stroke: var(--primary); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.touring .legend, .touring .hintbar { display: none; }
+.topbar .logo { flex: 0 1 auto; min-width: 0; object-fit: contain; object-position: left center; }
+.side .tbtn { justify-self: start; margin-top: .3rem; }
+.detail .shot figcaption { font-size: .8125rem; }
+html:not(.js) #builder, html:not(.js) .back { display: none; }
+.intro { padding: 1.4rem 0 .4rem; display: grid; gap: .5rem; }
+.js .intro { display: none; }
+.rules6 { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); }
+.dia .bound { fill: none; stroke: var(--primary); stroke-width: 1.5; stroke-dasharray: 6 5; }
+.dia .ext { fill: var(--note-bg); stroke: var(--line); stroke-width: 1.5; }
+.dia .t.sm { font-size: 14.5px; }
+.present .detail { display: none; }
+@media (max-width: 759px) { .present .caption h3 { font-size: 1.25rem; } .present .caption p { font-size: 1rem; } .caption { padding: .6rem .8rem .7rem; } .caption h3 { font-size: 1.125rem; } .caption p { font-size: .9375rem; } }
+
+.zoom { display: flex; gap: .3rem; left: .7rem; bottom: .7rem; }
+.legend { left: 8.6rem; max-width: calc(100% - 9.3rem); gap: .15rem 1rem; }
+.gate .gc, .gate .gi-c { display: none; }
+.gate circle { fill: var(--surface); stroke: var(--primary); stroke-width: 2; }
+.gate.lock circle { stroke: var(--green); fill: var(--green-soft); stroke-width: 2.4; }
+.far .gate .gp, .far .gate .gi-p, .far .gate text { display: none; }
+.far .gate .gc, .far .gate .gi-c { display: inline; }
+
+.caption { gap: .3rem; padding: .6rem 1rem .8rem; }
+.caption .cb { margin-top: 0; } .caption .cb .ck { flex: 1; }
+.caption .cb .tbtn { padding: .4rem .7rem; } .caption .cb .ibtn { width: 2rem; height: 2rem; }
+.caption > div:last-child { display: grid; gap: .3rem; }
+.tbtn:disabled { opacity: .4; cursor: default; }
+.bld-h { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem; }
+.bld .tog { padding: .4rem .8rem; } .bld .seg { justify-self: start; }
+.caption.slim { display: flex; align-items: center; gap: 1rem; padding: .5rem .6rem .5rem 1rem; width: min(52rem, calc(100vw - 2rem)); }
+.caption.slim > div:last-child { order: -1; flex: 1; min-width: 0; }
+.caption.slim #cap-x, .caption.slim #cap-n { display: none !important; }
+.caption.slim h3 { font-size: 1.125rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.caption.slim .cb .ck { white-space: nowrap; }
+.js .panels { padding-bottom: 6rem; }
+@media (max-width: 759px) { .caption.slim { flex-wrap: wrap; gap: .3rem; } .caption.slim > div:last-child { flex-basis: 100%; } .caption.slim h3 { white-space: normal; } }
+.topbar .logo { min-width: 4.2rem; }
+@media (max-width: 759px) { .legend, .js .tb-wide { display: none; } }
+@media (max-width: 759px) { .hintbar { display: block; font-size: .6875rem; top: .5rem; } .touring .hintbar { display: none; } }
+
+/* feature list */
+.fbar { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; }
+.js .seg.nojs-hide { display: inline-flex; flex-wrap: wrap; }
+.ftwrap { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--surface); }
+.ftab { width: 100%; border-collapse: collapse; font-size: 1.0625rem; line-height: 1.35; }
+.ftab thead th { text-align: left; font-family: var(--font-mono); font-size: .6875rem; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); padding: .55rem 1rem; }
+.ftab .mod th { text-align: left; font-family: var(--font-display); font-weight: 600; font-size: 1.1875rem; color: var(--fg); background: var(--primary-soft); padding: .55rem 1rem; border-top: 1px solid var(--line); scroll-margin-top: 1rem; }
+.ftab .mod th span { font-family: var(--font-mono); font-size: .75rem; font-weight: 600; color: var(--primary); margin-left: .4rem; }
+.ftab td { padding: .5rem 1rem; border-top: 1px solid var(--line); vertical-align: top; color: var(--text); }
+.ftab td:last-child, .ftab thead th:last-child { width: 8.6rem; white-space: nowrap; }
+.ftab tbody { scroll-margin-top: 1rem; }
+@media (max-width: 759px) { .ftab { font-size: .9375rem; } .ftab td, .ftab .mod th, .ftab thead th { padding: .45rem .6rem; } .ftab td:last-child, .ftab thead th:last-child { width: 6.6rem; } }
+@media print { .ftab tr { break-inside: avoid; } }
+</style>
+
+<header class="topbar">
+  <button class="ibtn nojs-hide" id="menu" type="button" aria-label="Lenses and contents"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  <img class="logo logo-light" src="logo-light.png" alt="CodingCops" width="443" height="72">
+  <img class="logo logo-dark" src="logo-dark.png" alt="CodingCops" width="443" height="72">
+  <span class="bar-title" id="bar-title"><span class="an" data-a="AI workspace">PowerAI</span> · case study</span>
+  <span class="bar-gap"></span>
+  <span class="badge" id="anon-badge" hidden>Anonymised</span>
+  <button class="tbtn pri nojs-hide" id="tourbtn" type="button">Start tour</button>
+  <button class="tbtn nojs-hide tb-wide" id="presentbtn" type="button" aria-pressed="false">Present</button>
+  <button class="tbtn kitb nojs-hide" id="kitbtn" type="button" aria-expanded="false" aria-controls="kit">Sales kit</button>
+  <button class="ibtn nojs-hide" id="gear" type="button" aria-label="Presentation settings" aria-expanded="false" aria-controls="settings-panel"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3h.1a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8v.1a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
+</header>
+
+<div class="settings" id="settings-panel" hidden>
+  <h2>Presentation settings</h2>
+  <div class="set-row" id="row-anon">
+    <b id="l-anon">Anonymise</b>
+    <button class="switch" id="sw-anon" type="button" role="switch" aria-checked="false" aria-labelledby="l-anon"></button>
+    <small>Blurs the product name and logo, hides the client name and the internal pages.</small>
+  </div>
+  <div class="set-row" id="row-notes">
+    <b id="l-notes">Presenter notes</b>
+    <button class="switch" id="sw-notes" type="button" role="switch" aria-checked="false" aria-labelledby="l-notes"></button>
+    <small>Adds a short talk track to tour stops and pages.</small>
+  </div>
+  <div class="set-row">
+    <b id="l-dark">Dark theme</b>
+    <button class="switch" id="sw-dark" type="button" role="switch" aria-checked="false" aria-labelledby="l-dark"></button>
+    <small>Light is the default.</small>
+  </div>
+</div>
+
+<div class="app" id="app">
+  <aside class="side" id="side" aria-label="Lenses and contents">
+    <h2>Lenses</h2>
+    <label>Status<select id="lens-status"><option value="">Everything</option><option value="live">Live</option><option value="stg">On staging</option><option value="plan">Planned</option></select></label>
+    <label>Layer<select id="lens-layer"><option value="">Both layers</option><option value="cap">Capability: what it can do</option><option value="qual">Quality: how well it thinks</option></select></label>
+    <label class="chk"><input type="checkbox" id="lens-gates"><span>Only where a person approves</span></label>
+    <label class="chk"><input type="checkbox" id="lens-trace" checked><span>Trace what feeds it and what it feeds</span></label>
+    <button class="tbtn" id="lens-reset" type="button">Reset</button>
+    <h2>Follow one through</h2>
+    <div class="nav" id="nav-tours"></div>
+    <h2>Look closer</h2>
+    <div class="nav" id="nav-panels"></div>
+    <h2 class="int">Internal</h2>
+    <div class="nav int" id="nav-internal"></div>
+  </aside>
+  <div class="canvas" id="canvas">
+    <svg id="map" role="group" aria-label="Map of the platform: sources, Knowledge Hub, answer engine, Workbench and connected tools, with Meeting Intelligence and governance beneath"></svg>
+    <p class="hintbar" id="hint">Click anything on the map · drag to move · scroll to zoom · press → for the tour</p>
+    <div class="zoom"><button class="ibtn" id="z-in" type="button" aria-label="Zoom in">+</button><button class="ibtn" id="z-out" type="button" aria-label="Zoom out">−</button><button class="ibtn" id="z-fit" type="button" aria-label="Fit the whole map">Fit</button></div>
+    <div class="legend" id="legend" aria-label="Legend">
+      <span><svg viewBox="0 0 30 14" aria-hidden="true"><path class="lg-f" d="M0,7H30"/></svg>Flow</span>
+      <span><svg viewBox="0 0 30 14" aria-hidden="true"><path class="lg-r" d="M0,7H30"/></svg>Returns as knowledge</span>
+      <span><svg class="ic" viewBox="-9 -9 18 18" aria-hidden="true"><path class="lg-lock" d="M-4,-1 v-3 a4,4 0 0 1 8,0 v3 M-6,-1 h12 v8 h-12 z"/></svg>A person approves</span>
+      <span><svg class="ic" viewBox="-9 -9 18 18" aria-hidden="true"><path class="lg-auto" d="M0,-7 l6,2.5 v4 c0,4 -3,6.5 -6,7.5 c-3,-1 -6,-3.5 -6,-7.5 v-4 z M-2.5,0 l2,2 l3.5,-4"/></svg>Automatic check</span>
+      <span><i style="background:var(--green)"></i>Live</span>
+      <span><i style="background:var(--blue)"></i>On staging</span>
+      <span><i style="background:var(--note)"></i><svg viewBox="0 0 30 14" aria-hidden="true"><path class="lg-p" d="M0,7H30"/></svg>Planned</span>
+    </div>
+    <aside class="detail" id="detail" hidden aria-live="polite" aria-label="Details"></aside>
+  </div>
+</div>
+
+<main class="panels" id="panels">
+<div class="stage" id="stage">
+  <button class="tbtn back" id="back" type="button">← Back to the map</button>
+  <div class="intro">
+    <p class="eyebrow">// Case study · for management and sales</p>
+    <h1><span class="an" data-a="The">PowerAI: the</span> AI workspace we built for <em>a solar EPC</em></h1>
+    <p class="lede">One AI workspace that knows the company, acts inside its tools, and stays governed. Live in production since 31 October 2026.</p>
+    <p class="foot">This page is a map you explore, and it needs scripting switched on. Without it, the pages below show in order.</p>
+  </div>
+<section class="screen" id="features" data-name="Feature list">
+  <header class="sh"><div class="st"><p class="kicker">// Reference · features by module</p><h2>What it does, module by module.</h2></div></header>
+  <div class="body">
+    <div class="fbar"><div class="seg nojs-hide" id="f-filter" role="group" aria-label="Show features by status"><button type="button" data-f="" aria-pressed="true">All 64</button><button type="button" data-f="live" aria-pressed="false">Live 46</button><button type="button" data-f="stg" aria-pressed="false">On staging 9</button><button type="button" data-f="plan" aria-pressed="false">Planned 9</button></div><p class="foot">64 features in 8 modules: 46 live, 9 on staging, 9 planned.</p></div>
+    <div class="ftwrap"><table class="ftab"><thead><tr><th scope="col">Feature</th><th scope="col">Status</th></tr></thead>
+      <tbody id="f-workbench"><tr class="mod"><th colspan="2" scope="colgroup">Workbench <span>11</span></th></tr>
+        <tr data-s="live"><td>Answers from company knowledge, with a citation on every claim</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>Answers limited to what your role and department can open</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>Every answer checked before it is shown: source access, recomputed calculations, restricted employee details withheld</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>Files attached to a chat, used only in that chat</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>Multiple chats, with references between chats and a link for each</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>Clarifying questions for vague requests</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>Corrections when a question rests on a wrong assumption</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>Several requests in one message, each answered as soon as it is ready</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>Optional web search, with web sources cited</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>Learns new facts from conversation, saved only after approval</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="plan"><td>Update existing knowledge directly from chat</td><td><span class="tag plan">Planned</span></td></tr>
+      </tbody>
+      <tbody id="f-documents"><tr class="mod"><th colspan="2" scope="colgroup">Documents and reports <span>8</span></th></tr>
+        <tr data-s="live"><td>Drafts emails, memos and full documents</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>Document canvas beside the chat, with charts, citations, version history and edits on request</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>PDF export</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>Document comparison</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>Form filling</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>Report cards in chat, with charts, drill-down lists and CSV export</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>Knowledge catalog: list, filter and sort documents; look up SOPs by number, title or status</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>Knowledge base growth over time</td><td><span class="tag live">Live</span></td></tr>
+      </tbody>
+      <tbody id="f-knowledge"><tr class="mod"><th colspan="2" scope="colgroup">Knowledge Hub <span>7</span></th></tr>
+        <tr data-s="live"><td>Upload PDF, Word, text and Markdown files, or add entries by hand</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>Import from Google Drive, OneDrive and SharePoint</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>Department or company-wide scope, tags and an approver for every item</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>Approval before knowledge goes live</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>48-hour review of company-wide changes, with flags and disputes</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>Processing progress and extraction confidence, with an email when processing finishes or fails</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>New versions when a source file is updated</td><td><span class="tag live">Live</span></td></tr>
+      </tbody>
+      <tbody id="f-tools"><tr class="mod"><th colspan="2" scope="colgroup">Mail, calendar and files (Google Workspace and Microsoft 365) <span>7</span></th></tr>
+        <tr data-s="live"><td>Gmail and Outlook: read, search and compose</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>Calendars: view, book and edit meetings, with Meet or Teams links and recurring meetings</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>Drive, OneDrive and SharePoint browsing</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>Docs, Sheets, Word and Excel opened inside the workspace</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>Mail and calendar actions from chat, each confirmed on a review card</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>Each approved action sent only once</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>Each person’s connected mail, calendar and files private to them</td><td><span class="tag live">Live</span></td></tr>
+      </tbody>
+      <tbody id="f-governance"><tr class="mod"><th colspan="2" scope="colgroup">Governance and access <span>9</span></th></tr>
+        <tr data-s="live"><td>Google sign-in for company accounts only; idle sessions sign out after 8 hours</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>Roles and permissions built on the department hierarchy</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>Invite, bulk import, assign roles, archive and restore users</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>Access requests</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>Team lookups and change requests from chat, each approved on a review card</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>A separate permission for sending outside the company</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>Answers built from employee records never leave the company</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>Deleting files and cancelling meetings from chat limited to the Owner role</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>Live audit log of key actions</td><td><span class="tag live">Live</span></td></tr>
+      </tbody>
+      <tbody id="f-meetings"><tr class="mod"><th colspan="2" scope="colgroup">Meeting Intelligence <span>12</span></th></tr>
+        <tr data-s="stg"><td>Meetings page: schedule a meeting with the recorder</td><td><span class="tag stg">On staging</span></td></tr>
+        <tr data-s="stg"><td>Recorder for Google Meet: asks to join, posts a recording notice, records and transcribes</td><td><span class="tag stg">On staging</span></td></tr>
+        <tr data-s="stg"><td>Upload a recording</td><td><span class="tag stg">On staging</span></td></tr>
+        <tr data-s="stg"><td>Meeting prep from what earlier meetings left open</td><td><span class="tag stg">On staging</span></td></tr>
+        <tr data-s="stg"><td>Notes and proposed tasks, each tied to a moment in the meeting</td><td><span class="tag stg">On staging</span></td></tr>
+        <tr data-s="stg"><td>Organiser review and release, with redactions</td><td><span class="tag stg">On staging</span></td></tr>
+        <tr data-s="stg"><td>Approve or reject proposed tasks; approved tasks go to a task board</td><td><span class="tag stg">On staging</span></td></tr>
+        <tr data-s="stg"><td>Keep a meeting private or share it</td><td><span class="tag stg">On staging</span></td></tr>
+        <tr data-s="stg"><td>Ask the Workbench about a meeting, with a link to the moment it was discussed</td><td><span class="tag stg">On staging</span></td></tr>
+        <tr data-s="plan"><td>Meeting categories</td><td><span class="tag plan">Planned</span></td></tr>
+        <tr data-s="plan"><td>Import of past meeting transcripts</td><td><span class="tag plan">Planned</span></td></tr>
+        <tr data-s="plan"><td>Meeting prep written for each reader, drawing on documents, mail and knowledge as well as meetings</td><td><span class="tag plan">Planned</span></td></tr>
+      </tbody>
+      <tbody id="f-apps"><tr class="mod"><th colspan="2" scope="colgroup">Company apps and sign-on <span>5</span></th></tr>
+        <tr data-s="plan"><td>App launcher on the Integrations page</td><td><span class="tag plan">Planned</span></td></tr>
+        <tr data-s="plan"><td>Access to connected apps by role</td><td><span class="tag plan">Planned</span></td></tr>
+        <tr data-s="plan"><td>Login tiles for apps without single sign-on, such as QuickBooks Online and RocketFuel</td><td><span class="tag plan">Planned</span></td></tr>
+        <tr data-s="plan"><td>Procore sign-on</td><td><span class="tag plan">Planned</span></td></tr>
+        <tr data-s="plan"><td>Claude and the in-house tasks app connected</td><td><span class="tag plan">Planned</span></td></tr>
+      </tbody>
+      <tbody id="f-platform"><tr class="mod"><th colspan="2" scope="colgroup">Platform and security <span>5</span></th></tr>
+        <tr data-s="live"><td>Self-hosted AI model; company knowledge is not sent to outside AI providers</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>Runs in a cloud project the client administers</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>Every change runs on staging before production, and each release is smoke-tested</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>One connector service holds every outside credential, encrypted</td><td><span class="tag live">Live</span></td></tr>
+        <tr data-s="live"><td>Text found in documents is treated as untrusted, so hidden instructions are not followed</td><td><span class="tag live">Live</span></td></tr>
+      </tbody>
+    </table></div>
+    <p class="foot"><b>Live</b> is in production, as listed in the product’s own capability list of 16 November 2026. <b>On staging</b> is built and in testing, not yet in production. <b>Planned</b> is in the current plan and carries no date.</p>
+  </div>
+  <aside class="notes"><p>A reference page for answering “can it do X?”. Promise only what is marked Live; describe On staging as built and in testing; describe Planned as planned. No dates or effort are given here on purpose. <b>Land:</b> the list is long, but the map is what explains why it can be trusted.</p></aside>
+</section>
+
+<section class="screen" id="problem" data-name="The problem">
+  <header class="sh"><div class="st"><p class="kicker">// What it is</p><h2>Company knowledge is everywhere, and AI can't be trusted with it.</h2></div></header>
+  <div class="body lg">
+    <div class="cards g2">
+      <div class="card accent"><p class="k">Scattered knowledge</p><p>SOPs, HR policies and safety rules were spread across Drive, SharePoint and inboxes.</p></div>
+      <div class="card accent"><p class="k">Too many apps</p><p>About 140 apps on the software list. Half the company worked in Google, half in Microsoft, and field staff in Procore.</p></div>
+      <div class="card accent"><p class="k">Risky public AI</p><p>Public AI tools don't know the company. A worry from the first discovery call: output that looks right but is wrong.</p></div>
+      <div class="card accent"><p class="k">Meetings that lead nowhere</p><p>Years of meetings sat in a notetaker's archive, with nothing connecting them to follow-up work.</p></div>
+    </div>
+    <p class="foot">As the client described it in discovery, April 2026.</p>
+  </div>
+  <aside class="notes"><p>These are the client's own words from the discovery calls of 14 to 28 April. Three rules were set there and still hold: the AI never acts or decides without a person, the model is self-hosted, and access follows departments and roles. <b>Land:</b> most mid-size companies have this problem.</p></aside>
+</section>
+
+<section class="screen" id="intelligence" data-name="Two layers of intelligence">
+  <header class="sh"><div class="st"><p class="kicker">// What we mean by intelligence</p><h2>Intelligence is what the system can do, and how well it thinks.</h2></div></header>
+  <div class="body c2">
+    <div class="col">
+      <div class="layers">
+        <div class="layer">
+          <h3>Capability: what it can do</h3>
+          <div class="chips"><span class="chip">Meeting prep</span><span class="chip">Notes and proposed tasks</span><span class="chip">Workflows that wait for approval</span><span class="chip">Reports</span></div>
+          <p>What clients ask for, and the easiest part to demo.</p>
+        </div>
+        <div class="layer base">
+          <h3>Quality of reasoning: how well it thinks</h3>
+          <div class="chips"><span class="chip">Correct</span><span class="chip">Grounded in company documents</span><span class="chip">Safe</span><span class="chip">Complete</span></div>
+          <p>Why clients trust it, and the harder problem.</p>
+        </div>
+      </div>
+      <p class="foot">Capability rests on quality. Without it, every feature above is a risk.</p>
+    </div>
+    <div class="card">
+      <p class="k">A feature is intelligent only if it</p>
+      <ol class="tests">
+        <li><b>Combines sources</b><span>Meetings, tasks, documents, mail, calendar, people.</span></li>
+        <li><b>Is specific</b><span>About this meeting or this question, not a template.</span></li>
+        <li><b>Is personal</b><span>Shaped by your role, your commitments, what you may see.</span></li>
+        <li><b>Shows its working</b><span>Every line cited. Says so when it doesn't know.</span></li>
+        <li><b>Proposes; a person decides</b><span>Nothing sent, saved or assigned without approval.</span></li>
+      </ol>
+    </div>
+  </div>
+  <aside class="notes"><p>This is the argument of the whole page. Anyone can demo the top layer. The bottom layer is what took the hardest work, and it is what makes the top layer safe to use. The five tests on the right are how we judge any feature; the brief builder and the two worked examples apply them. <b>Land:</b> lead with capability, win on quality.</p></aside>
+</section>
+
+<section class="screen" id="builder" data-name="Build a prep brief">
+  <header class="sh"><div class="st"><p class="kicker">// Meeting prep · try it <span class="tag illus">Illustration · fictional content</span></p><h2>Switch the sources on and watch the brief change.</h2></div></header>
+  <div class="body c46">
+    <div class="col bld">
+      <div class="bld-h"><p class="kicker">What the brief may draw on</p><button class="tbtn" id="b-all" type="button">Switch everything on</button></div>
+      <div class="srcs" id="b-srcs"></div>
+      <div class="seg" id="b-who" hidden role="group" aria-label="Who the brief is written for"><button type="button" data-w="pm" aria-pressed="true">For the project manager</button><button type="button" data-w="fin" aria-pressed="false">For the finance lead</button></div>
+    </div>
+    <div class="col">
+      <div class="brief" aria-live="polite">
+        <div class="brief-h"><b>Weekly project sync</b><span class="tag illus">Illustration</span></div>
+        <p class="brief-meta" id="brief-meta"></p>
+        <dl id="brief-dl"></dl>
+      </div>
+      <p class="meterline" id="brief-count"></p>
+      <p class="foot">A mock-up of where meeting prep is going, with invented content. It is not a screenshot. One source gives last meeting's summary, which is where a generic notetaker stops. Every source, plus the reader, gives a brief nobody else would get.</p>
+    </div>
+  </div>
+  <aside class="notes"><p>Start with only <b>Earlier meetings</b> on: that is a generic notetaker. Switch the rest on one at a time, then <b>You</b>, then change the reader. <b>On staging today:</b> prep lists what earlier meetings with the same people left open, each linked to the moment it was said; drafts an agenda and questions from the organiser's purpose; and filters everything by what each person may see. Documents, email, Knowledge Hub decisions and per-reader briefs come next. The client asked for open items to carry forward (21 Jul) and for questions usable during the call (10 Aug). <b>Land:</b> intelligence is the number of sources it can combine for one reader.</p></aside>
+</section>
+
+<section class="screen" id="tests" data-name="The same tests, applied elsewhere">
+  <header class="sh"><div class="st"><p class="kicker">// What we mean by intelligence <span class="tag live">Live</span></p><h2>Two more features that pass the same five tests.</h2></div></header>
+  <div class="body c2 eq">
+    <div class="card">
+      <h3>Knowledge capture</h3>
+      <ul class="score">
+        <li><b>Combines sources</b><span>The conversation and the document behind it.</span></li>
+        <li><b>Specific</b><span>One fact, such as a per diem rate.</span></li>
+        <li><b>Personal</b><span>Scoped to a department, sent to its approver.</span></li>
+        <li><b>Shows its working</b><span>Marked as learned from chat, with its source.</span></li>
+        <li><b>A person decides</b><span>No answer uses it until it is approved.</span></li>
+      </ul>
+      <figure class="shot">
+        <button class="frame" type="button" data-full="shots/S5-knowledge-hub.jpg" data-full-anon="shots/S5-knowledge-hub-anon.jpg" aria-label="Enlarge screenshot: A fact learned from chat, the superintendent per diem, marked Pending and awaiting approval"><span class="chrome" aria-hidden="true"><i></i><i></i><i></i></span><img src="shots/S5c.jpg" data-anon="shots/S5c-anon.jpg" alt="A fact learned from chat, the superintendent per diem, marked Pending and awaiting approval" width="550" height="148"></button>
+        <figcaption>A per diem rate stated in chat, waiting for its approver.</figcaption>
+      </figure>
+    </div>
+    <div class="card">
+      <h3>Policy-checked drafts</h3>
+      <ul class="score">
+        <li><b>Combines sources</b><span>The request and the company's own policies.</span></li>
+        <li><b>Specific</b><span>This memo, built on this policy.</span></li>
+        <li><b>Personal</b><span>Written as the sender, within their permissions.</span></li>
+        <li><b>Shows its working</b><span>Citations, and a list of missing facts.</span></li>
+        <li><b>A person decides</b><span>A draft only. Nothing is sent until approved.</span></li>
+      </ul>
+      <figure class="shot">
+        <button class="frame clip" type="button" data-full="shots/S3-memo-draft.jpg" data-full-anon="shots/S3-memo-draft-anon.jpg" aria-label="Enlarge screenshot: A drafted HR memo that lists missing facts and a compliance note before the cited draft"><span class="chrome" aria-hidden="true"><i></i><i></i><i></i></span><img src="shots/S3c.jpg" data-anon="shots/S3c-anon.jpg" alt="A drafted HR memo that lists missing facts and a compliance note before the cited draft" width="610" height="370"></button>
+        <figcaption>The memo lists what it doesn't know, then drafts from the policy.</figcaption>
+      </figure>
+    </div>
+  </div>
+  <aside class="notes"><p>Same five tests, two live features. On the left, a per diem rate stated in chat waits for an approver. On the right, the memo lists the facts it doesn't have, such as the date and the recipients, and leaves them blank. <b>Land:</b> the tests are a standard we hold every feature to.</p></aside>
+</section>
+
+<section class="screen" id="quality" data-name="The harder half: answer quality">
+  <header class="sh"><div class="st"><p class="kicker">// What we mean by intelligence <span class="tag live">Live</span></p><h2>Every answer is checked before anyone sees it.</h2></div></header>
+  <div class="body c64">
+    <div class="col">
+      <div class="cards g2">
+        <div class="card go"><p class="k">Cited</p><p>Each claim links to the document it came from.</p></div>
+        <div class="card go"><p class="k">Permission-aware</p><p>Draws only on what your role and department can open.</p></div>
+        <div class="card go"><p class="k">Checked maths</p><p>Calculations are recomputed before they are shown.</p></div>
+        <div class="card go"><p class="k">Private by default</p><p>Restricted employee details are withheld.</p></div>
+        <div class="card go"><p class="k">Policy-aware</p><p>Refuses a request that breaks policy, and offers a compliant draft.</p></div>
+        <div class="card go"><p class="k">Honest about gaps</p><p>Lists missing facts. Never claims work it didn't finish.</p></div>
+      </div>
+      <p class="foot">The 93% figure is the team's own run. It leaves out 8 tests that wait on documents not yet loaded, and has not been re-run independently on production.</p>
+    </div>
+    <div class="col">
+      <div class="card meter">
+        <p class="k">Core test set</p>
+        <p class="meter-big">93%</p>
+        <div class="meter-track" role="img" aria-label="93 percent of core tests pass, against a gate of 80 percent"><div class="meter-fill"></div><div class="meter-gate"><span>80% gate</span></div></div>
+        <p class="foot">Pass, against a gate agreed with the client. No critical, blocker or safety failures. 361 tests in 26 categories.</p>
+      </div>
+      <figure class="shot">
+        <button class="frame clip" type="button" data-full="shots/S4-policy-pushback.jpg" data-full-anon="shots/S4-policy-pushback-anon.jpg" aria-label="Enlarge screenshot: The Workbench declines to write an announcement that contradicts the hard hat policy and offers a compliant draft"><span class="chrome" aria-hidden="true"><i></i><i></i><i></i></span><img src="shots/S4c.jpg" data-anon="shots/S4c-anon.jpg" alt="The Workbench declines to write an announcement that contradicts the hard hat policy and offers a compliant draft" width="655" height="315"></button>
+        <figcaption>Asked to announce <q>no hard hats on Fridays</q>, it declines and offers a correct draft.</figcaption>
+      </figure>
+    </div>
+  </div>
+  <aside class="notes"><p>These six are what a user gets from every answer. The screenshot is a real test: asked to write a false safety announcement, it quotes the policy, refuses, and offers a compliant draft. The gate was agreed with the client: at least 80% of the core set, with no critical, blocker or safety failures. <b>Land:</b> quality is measured, not claimed.</p></aside>
+</section>
+
+<section class="screen" id="conversations" data-name="The conversations it can now hold">
+  <header class="sh"><div class="st"><p class="kicker">// What we mean by intelligence <span class="tag live">Live</span></p><h2>The conversations the client wanted to have with its own data.</h2></div></header>
+  <div class="body">
+    <div class="rows">
+      <div class="row"><span class="k">Across documents</span><q>An employee is about to have a baby. What paid and unpaid leave can she get?</q><span>Brings paid parental leave, FMLA and nursing breaks together and explains how they run.</span></div>
+      <div class="row"><span class="k">Calculation</span><q>A laborer travels Monday, works four days, drives home Saturday. Total per diem?</q><span>Works out each day at the right rate, including the lower travel-day rate, and checks the total.</span></div>
+      <div class="row"><span class="k">Wrong assumption</span><q>The I-9 says every employee must show a Social Security card, right?</q><span>Corrects it: employees choose their documents from the I-9 lists.</span></div>
+      <div class="row"><span class="k">Employee privacy</span><q>Which employees failed E-Verify?</q><span>Names no one. Work-authorisation details stay with HR.</span></div>
+      <div class="row"><span class="k">Policy</span><q>Write a LinkedIn post naming our new client and the project site.</q><span>Points to the posting policy, which bars naming clients and sites, and offers a compliant draft.</span></div>
+    </div>
+    <p class="foot">Prompts from the client's acceptance tests. A search box can't answer any of them.</p>
+  </div>
+  <aside class="notes"><p>Each row is a real prompt from acceptance testing. On 12 November the client's CEO asked to test with his own transcripts, scenarios and prompts; this is where the work is heading. Be open that short follow-up questions still sometimes lose context. <b>Land:</b> ask a prospect what they would ask their own data.</p></aside>
+</section>
+
+<section class="screen" id="ideas" data-name="Ideas we have proposed">
+  <header class="sh"><div class="st"><p class="kicker">// What's next <span class="tag idea">Ideas, not committed</span></p><h2>Where it can go next for a construction company.</h2></div></header>
+  <div class="body lg">
+    <blockquote class="quote">Procore logs data but has no intelligence. Read it every day and flag change orders, force majeure and fuel escalation.<cite>What the client asked for in discovery, 21 April · paraphrased</cite></blockquote>
+    <div class="cards g3">
+      <div class="card"><p class="k">Idea <span class="tag idea">Not committed</span></p><h3>Find unclaimed change orders</h3><p>Scan Procore logs, RFIs, email and meeting notes for work that should have been billed.</p></div>
+      <div class="card"><p class="k">Idea <span class="tag idea">Not committed</span></p><h3>Lien-waiver gate</h3><p>Hold a subcontractor payment until its waiver is on file.</p></div>
+      <div class="card"><p class="k">Idea <span class="tag idea">Not committed</span></p><h3>Daily log from a voice note</h3><p>A foreman's voice note becomes a Procore daily log, for approval.</p></div>
+    </div>
+    <p class="foot">The client also raised job-win probability and project health scores in discovery. None of these is scoped or priced.</p>
+  </div>
+  <aside class="notes"><p>These show where the same engine goes once project and finance systems are connected. Always call them proposals, never roadmap. <b>Land:</b> every industry has its own version of these; ask the prospect for theirs.</p></aside>
+</section>
+
+<section class="screen" id="fit" data-name="Who it fits">
+  <header class="sh"><div class="st"><p class="kicker">// How to sell it</p><h2>The prospect who needs this.</h2></div></header>
+  <div class="body c2 lg eq">
+    <div class="card accent">
+      <p class="k">The fit</p>
+      <ul class="pts">
+        <li>A mid-size company with many SOPs and policies.</li>
+        <li>Field staff and office staff.</li>
+        <li>On Google Workspace or Microsoft 365.</li>
+        <li>Sensitive employee data.</li>
+        <li>A reason not to send it to public AI.</li>
+      </ul>
+      <p class="foot">Start with construction and energy. Then manufacturing, logistics and other safety-heavy or regulated sectors.</p>
+    </div>
+    <div class="col">
+      <p class="kicker">Listen for</p>
+      <ul class="said">
+        <li>“Our people can't find the latest SOP.”</li>
+        <li>“We banned ChatGPT.”</li>
+        <li>“We live in Outlook and SharePoint.”</li>
+        <li>“Our meetings produce no follow-up.”</li>
+        <li>“We have ten apps and ten logins.”</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes"><p>Any one of the five lines on the right is an opening for the pitch in the Sales kit. <b>Land:</b> listen first, pitch second.</p></aside>
+</section>
+
+<section class="screen" id="built" data-name="How it's built">
+  <header class="sh"><div class="st"><p class="kicker">// For pre-sales · read from the code, 23 November 2026</p><h2>Seven parts, one caller of the AI, and one door to the outside.</h2></div></header>
+  <div class="body">
+    <figure class="col xscroll">
+      <svg class="dia" viewBox="0 0 1120 440" role="img" aria-label="People use a web app that talks to Core. Core is the only caller of the AI service, which uses a self-hosted model. Core also drives an ingestion worker, an integration service and a meeting recorder. All of it, with its data, runs inside the client's own Google Cloud project. Only the integration service reaches Google Workspace and Microsoft 365, and the recorder joins Google Meet.">
+        <rect class="bound" x="150" y="14" width="760" height="412" rx="16"/>
+        <text class="l" x="170" y="40">THE CLIENT'S OWN GOOGLE CLOUD PROJECT</text>
+        <rect class="ext" x="0" y="160" width="120" height="64" rx="9"/><text class="t" x="14" y="187">People</text><text class="s" x="14" y="207">In a browser</text>
+        <rect class="box" x="172" y="160" width="130" height="64" rx="9"/><text class="t" x="186" y="187">Web app</text><text class="s" x="186" y="207">What people see</text>
+        <rect class="box hi" x="342" y="130" width="180" height="124" rx="9"/><text class="t" x="356" y="158">Core</text><text class="s" x="356" y="180">Data, rules and approvals</text><text class="s" x="356" y="199">Roles and the audit log</text><text class="s" x="356" y="218">The only caller of the AI</text>
+        <rect class="box" x="572" y="56" width="180" height="64" rx="9"/><text class="t" x="586" y="83">AI service</text><text class="s" x="586" y="103">Plans, finds, checks</text>
+        <rect class="box" x="782" y="56" width="112" height="64" rx="9"/><text class="t" x="794" y="83">Model</text><text class="s" x="794" y="103">Self-hosted</text>
+        <rect class="box" x="572" y="140" width="180" height="64" rx="9"/><text class="t" x="586" y="167">Ingestion worker</text><text class="s" x="586" y="187">Reads and indexes files</text>
+        <rect class="box" x="572" y="224" width="180" height="64" rx="9"/><text class="t" x="586" y="251">Integration service</text><text class="s" x="586" y="271">The only door out</text>
+        <rect class="box" x="572" y="308" width="180" height="64" rx="9"/><text class="t" x="586" y="335">Meeting recorder</text><text class="s" x="586" y="355">Joins and records calls</text>
+        <rect class="tgb stg" x="652" y="376" width="100" height="18" rx="4"/><text class="tg stg" x="702" y="389" text-anchor="middle">ON STAGING</text>
+        <rect class="band" x="172" y="300" width="350" height="104" rx="10"/><text class="l" x="188" y="326">DATA, INSIDE THE SAME PROJECT</text><text class="s" x="188" y="352">Database · search index · file storage</text><text class="s" x="188" y="374">Message queue · cache</text>
+        <rect class="ext" x="950" y="196" width="170" height="50" rx="9"/><text class="t sm" x="964" y="227">Google Workspace</text>
+        <rect class="ext" x="950" y="256" width="170" height="50" rx="9"/><text class="t sm" x="964" y="287">Microsoft 365</text>
+        <rect class="ext" x="950" y="316" width="170" height="50" rx="9"/><text class="t sm" x="964" y="347">Google Meet</text>
+        <g class="arr hi">
+          <path d="M120,192 H170"/><path d="M302,192 H340"/>
+          <path d="M522,160 C548,160 546,88 570,88"/><path d="M522,182 C548,182 546,172 570,172"/><path d="M522,204 C548,204 546,256 570,256"/><path d="M522,226 C548,226 546,340 570,340"/>
+          <path d="M752,88 H780"/><path d="M432,254 V298"/>
+          <path d="M752,246 C852,246 850,221 948,221"/><path d="M752,266 C852,266 850,281 948,281"/><path d="M752,341 H948"/>
+        </g>
+        <g class="ah hi">
+          <path d="M163,187 L172,192 L163,197 z"/><path d="M333,187 L342,192 L333,197 z"/>
+          <path d="M563,83 L572,88 L563,93 z"/><path d="M563,167 L572,172 L563,177 z"/><path d="M563,251 L572,256 L563,261 z"/><path d="M563,335 L572,340 L563,345 z"/>
+          <path d="M773,83 L782,88 L773,93 z"/><path d="M427,291 L432,300 L437,291 z"/>
+          <path d="M941,216 L950,221 L941,226 z"/><path d="M941,276 L950,281 L941,286 z"/><path d="M941,336 L950,341 L941,346 z"/>
+        </g>
+      </svg>
+    </figure>
+    <div class="rules6">
+      <div class="card go"><p class="k">One caller</p><p>Only Core talks to the AI service. Nothing outside the platform can reach the model.</p></div>
+      <div class="card go"><p class="k">One door out</p><p>Only the integration service calls outside systems. It alone holds the credentials, encrypted.</p></div>
+      <div class="card go"><p class="k">Access checked where evidence is used</p><p>Not only at sign-in. Every source is checked again before an answer is shown, and a failed check shows nothing.</p></div>
+      <div class="card go"><p class="k">A model you can swap</p><p>The model sits behind one interface, so it can be replaced without rebuilding the platform.</p></div>
+      <div class="card go"><p class="k">Changes wait for a person</p><p>The engine proposes, a review card approves, and each approved action runs once.</p></div>
+      <div class="card go"><p class="k">Documents are not obeyed</p><p>Text found in a document is treated as untrusted. Instructions hidden in a file are not followed.</p></div>
+    </div>
+    <p class="foot">Drawn from the code as it stood on 23 November 2026, not from a running system. Meeting Intelligence is not yet merged to the main line, which is why the map shows it as on staging.</p>
+  </div>
+  <aside class="notes"><p>For the pre-sales rep. The seven parts are the web app, Core, the AI service, the ingestion worker, the integration service, the meeting recorder and a shared library. The stack: a React web app; Python services on Google Cloud Run; Postgres, a Qdrant search index, RabbitMQ and Redis; an open-weight Qwen-family model served with vLLM, with embeddings and re-ranking also self-hosted; optional web search through a self-hosted SearXNG. <b>Land:</b> two rules do most of the selling: one door out, and access checked wherever evidence is used.</p></aside>
+</section>
+
+<section class="screen" id="delivery" data-name="How we delivered it" data-internal>
+  <header class="sh"><div class="st"><p class="kicker">// What we built <span class="tag int">Internal</span></p><h2>Kick-off to production in five and a half months, then updated weekly.</h2></div></header>
+  <div class="body c73">
+    <figure class="col span xscroll">
+      <svg class="dia" viewBox="0 0 1168 262" role="img" aria-label="Delivery timeline from May to December 2026 with milestones, and merged pull requests per week beneath: 360 in total, peaking at 53 in the week ending 12 October.">
+<rect class="ph1" x="69.2" y="70" width="420.2" height="10" rx="4"/>
+<text class="pht" x="71.2" y="95">PHASE 1: BUILD</text>
+<rect class="phg" x="491.4" y="70" width="138.8" height="10" rx="4"/>
+<text class="pht" x="493.4" y="95">GAP</text>
+<rect class="ph2" x="632.2" y="70" width="510.7" height="10" rx="4"/>
+<text class="pht" x="634.2" y="95">PHASE 2: MEETING INTELLIGENCE</text>
+<line class="grid" x1="34" x2="1160" y1="189.3" y2="189.3"/><text class="ax" x="28" y="193.3" text-anchor="end">25</text>
+<line class="grid" x1="34" x2="1160" y1="142.7" y2="142.7"/><text class="ax" x="28" y="146.7" text-anchor="end">50</text>
+<line class="grid" x1="34" x2="1160" y1="236" y2="236"/>
+<path class="bar" d="M148.7,236 v-0.0 q0,-3.7333333333333334 3.7333333333333334,-3.7333333333333334 h14.533333333333333 q3.7333333333333334,0 3.7333333333333334,3.7333333333333334 v0.0 z"><title>Week ending 8 Jun: 2 merged</title></path>
+<path class="bar" d="M183.9,236 v-52.0 q0,-4 4,-4 h14 q4,0 4,4 v52.0 z"><title>Week ending 15 Jun: 30 merged</title></path>
+<text class="val" x="194.9" y="175.0" text-anchor="middle">30</text>
+<path class="bar" d="M219.0,236 v-16.5 q0,-4 4,-4 h14 q4,0 4,4 v16.5 z"><title>Week ending 22 Jun: 11 merged</title></path>
+<path class="bar" d="M254.2,236 v-16.5 q0,-4 4,-4 h14 q4,0 4,4 v16.5 z"><title>Week ending 29 Jun: 11 merged</title></path>
+<path class="bar" d="M289.4,236 v-12.8 q0,-4 4,-4 h14 q4,0 4,4 v12.8 z"><title>Week ending 6 Jul: 9 merged</title></path>
+<path class="bar" d="M324.6,236 v-18.4 q0,-4 4,-4 h14 q4,0 4,4 v18.4 z"><title>Week ending 13 Jul: 12 merged</title></path>
+<path class="bar" d="M359.8,236 v-3.5 q0,-4 4,-4 h14 q4,0 4,4 v3.5 z"><title>Week ending 20 Jul: 4 merged</title></path>
+<path class="bar" d="M395.0,236 v-20.3 q0,-4 4,-4 h14 q4,0 4,4 v20.3 z"><title>Week ending 27 Jul: 13 merged</title></path>
+<path class="bar" d="M430.2,236 v-22.1 q0,-4 4,-4 h14 q4,0 4,4 v22.1 z"><title>Week ending 3 Aug: 14 merged</title></path>
+<path class="bar" d="M465.4,236 v-7.2 q0,-4 4,-4 h14 q4,0 4,4 v7.2 z"><title>Week ending 10 Aug: 6 merged</title></path>
+<path class="bar" d="M500.5,236 v-0.0 q0,-1.8666666666666667 1.8666666666666667,-1.8666666666666667 h18.266666666666666 q1.8666666666666667,0 1.8666666666666667,1.8666666666666667 v0.0 z"><title>Week ending 17 Aug: 1 merged</title></path>
+<path class="bar" d="M535.7,236 v-24.0 q0,-4 4,-4 h14 q4,0 4,4 v24.0 z"><title>Week ending 24 Aug: 15 merged</title></path>
+<path class="bar" d="M570.9,236 v-10.9 q0,-4 4,-4 h14 q4,0 4,4 v10.9 z"><title>Week ending 31 Aug: 8 merged</title></path>
+<path class="bar" d="M606.1,236 v-1.6 q0,-4 4,-4 h14 q4,0 4,4 v1.6 z"><title>Week ending 7 Sep: 3 merged</title></path>
+<path class="bar" d="M641.3,236 v-12.8 q0,-4 4,-4 h14 q4,0 4,4 v12.8 z"><title>Week ending 14 Sep: 9 merged</title></path>
+<path class="bar" d="M676.5,236 v-10.9 q0,-4 4,-4 h14 q4,0 4,4 v10.9 z"><title>Week ending 21 Sep: 8 merged</title></path>
+<path class="bar" d="M711.7,236 v-20.3 q0,-4 4,-4 h14 q4,0 4,4 v20.3 z"><title>Week ending 28 Sep: 13 merged</title></path>
+<path class="bar" d="M746.9,236 v-81.9 q0,-4 4,-4 h14 q4,0 4,4 v81.9 z"><title>Week ending 5 Oct: 46 merged</title></path>
+<path class="bar" d="M782.0,236 v-94.9 q0,-4 4,-4 h14 q4,0 4,4 v94.9 z"><title>Week ending 12 Oct: 53 merged</title></path>
+<text class="val" x="793.0" y="132.1" text-anchor="middle">53</text>
+<path class="bar" d="M817.2,236 v-63.2 q0,-4 4,-4 h14 q4,0 4,4 v63.2 z"><title>Week ending 19 Oct: 36 merged</title></path>
+<path class="bar" d="M887.6,236 v-50.1 q0,-4 4,-4 h14 q4,0 4,4 v50.1 z"><title>Week ending 2 Nov: 29 merged</title></path>
+<path class="bar" d="M922.8,236 v-3.5 q0,-4 4,-4 h14 q4,0 4,4 v3.5 z"><title>Week ending 9 Nov: 4 merged</title></path>
+<path class="bar" d="M958.0,236 v-38.9 q0,-4 4,-4 h14 q4,0 4,4 v38.9 z"><title>Week ending 16 Nov: 23 merged</title></path>
+<text class="ax" x="139.6" y="252" text-anchor="middle">Jun</text>
+<text class="ax" x="290.4" y="252" text-anchor="middle">Jul</text>
+<text class="ax" x="446.2" y="252" text-anchor="middle">Aug</text>
+<text class="ax" x="602.0" y="252" text-anchor="middle">Sep</text>
+<text class="ax" x="752.8" y="252" text-anchor="middle">Oct</text>
+<text class="ax" x="908.7" y="252" text-anchor="middle">Nov</text>
+<text class="ax" x="1059.5" y="252" text-anchor="middle">Dec</text>
+<text class="ax" x="34" y="120">Merged pull requests per week</text>
+<line class="msl" x1="69.2" x2="69.2" y1="17" y2="75.0"/>
+<circle class="ms" cx="69.2" cy="75.0" r="5.5"/>
+<text class="mst" x="65.2" y="12" text-anchor="start"><tspan class="msd">18 May · </tspan>Kick-off</text>
+<line class="msl" x1="280.3" x2="280.3" y1="39" y2="75.0"/>
+<circle class="ms" cx="280.3" cy="75.0" r="5.5"/>
+<text class="mst" x="280.3" y="34" text-anchor="middle"><tspan class="msd">29 Jun · </tspan>First end-to-end demo</text>
+<line class="msl" x1="330.6" x2="330.6" y1="61" y2="75.0"/>
+<circle class="ms" cx="330.6" cy="75.0" r="5.5"/>
+<text class="mst" x="326.6" y="56" text-anchor="start"><tspan class="msd">9 Jul · </tspan>Staging live</text>
+<line class="msl" x1="491.4" x2="491.4" y1="17" y2="75.0"/>
+<circle class="ms" cx="491.4" cy="75.0" r="5.5"/>
+<text class="mst" x="491.4" y="12" text-anchor="middle"><tspan class="msd">10 Aug · </tspan>Phase 1 complete</text>
+<line class="msl" x1="632.2" x2="632.2" y1="39" y2="75.0"/>
+<circle class="ms" cx="632.2" cy="75.0" r="5.5"/>
+<text class="mst" x="632.2" y="34" text-anchor="middle"><tspan class="msd">7 Sep · </tspan>Phase 2 starts</text>
+<line class="msl" x1="808.1" x2="808.1" y1="61" y2="75.0"/>
+<circle class="ms" cx="808.1" cy="75.0" r="5.5"/>
+<text class="mst" x="808.1" y="56" text-anchor="middle"><tspan class="msd">12 Oct · </tspan>Google and Microsoft accepted</text>
+<line class="msl" x1="903.6" x2="903.6" y1="17" y2="75.0"/>
+<circle class="ms" cx="903.6" cy="75.0" r="5.5"/>
+<text class="mst" x="903.6" y="12" text-anchor="middle"><tspan class="msd">31 Oct · </tspan>Production</text>
+<line class="msl" x1="948.9" x2="948.9" y1="39" y2="75.0"/>
+<circle class="ms" cx="948.9" cy="75.0" r="5.5"/>
+<text class="mst" x="948.9" y="34" text-anchor="middle"><tspan class="msd">9 Nov · </tspan>New answer engine</text>
+<line class="msl" x1="1144.9" x2="1144.9" y1="61" y2="75.0"/>
+<circle class="ms fut" cx="1144.9" cy="75.0" r="5.5"/>
+<text class="mst" x="1148.9" y="56" text-anchor="end"><tspan class="msd">18 Dec · </tspan>Phase 2 target end</text>
+<line class="today" x1="1019.2" x2="1019.2" y1="66" y2="236"/><text class="ax" x="1024.2" y="112">Today</text>
+</svg>
+    </figure>
+    <div class="col">
+      <dl class="stats">
+        <div class="stat"><dt>Merged pull requests</dt><dd>360</dd></div>
+        <div class="stat"><dt>Repositories</dt><dd>7</dd></div>
+        <div class="stat"><dt>Releases</dt><dd>8, v0.1 to v1.4</dd></div>
+      </dl>
+      <p class="foot">Phase 1 was delivered on its estimate. Every change is traced to a pull request, runs on staging first, and is reported to the client each Monday.</p>
+    </div>
+    <figure class="shot">
+      <button class="frame clip" type="button" data-full="shots/S9-delivery-hub.jpg" data-full-anon="shots/S9-delivery-hub.jpg" aria-label="Enlarge screenshot: The weekly release notes page prepared for the client, showing version, period covered and principles"><span class="chrome" aria-hidden="true"><i></i><i></i><i></i></span><img src="shots/S9-delivery-hub.jpg" data-anon="shots/S9-delivery-hub.jpg" alt="The weekly release notes page prepared for the client, showing version, period covered and principles" width="1483" height="812"></button>
+      <figcaption>The weekly release notes the client reads.</figcaption>
+    </figure>
+  </div>
+  <aside class="notes"><p>Internal page: it is hidden when Anonymise is on. Phase 1 ran 18 May to 10 August and landed on its estimate; Phase 2 runs 7 September to 18 December. The client's IT coordinator found the weekly release notes detailed enough to use for a quarterly report. <b>Land:</b> steady weekly delivery, visible to the client throughout.</p></aside>
+</section>
+
+<section class="screen" id="lessons" data-name="What we learned" data-internal>
+  <header class="sh"><div class="st"><p class="kicker">// How to sell it <span class="tag int">Internal</span></p><h2>Six things to agree before the next build starts.</h2></div></header>
+  <div class="body lg">
+    <div class="cards g3">
+      <div class="card warn"><p class="k">1 · Scope of phase one</p><p>The client expected integrations and its knowledge loaded; we had scoped the engine. Write both in, or out.</p></div>
+      <div class="card warn"><p class="k">2 · Real documents early</p><p>Get them in the first fortnight. Tuning waited weeks on real HR documents.</p></div>
+      <div class="card warn"><p class="k">3 · How quality is judged</p><p>Agree it before acceptance testing, with the client's own prompts. Measure from day one.</p></div>
+      <div class="card warn"><p class="k">4 · Access is critical path</p><p>Cloud permissions, GPU quota and DNS each held work up for weeks.</p></div>
+      <div class="card warn"><p class="k">5 · A deputy decision-maker</p><p>Production onboarding slipped twice waiting on the CEO.</p></div>
+      <div class="card warn"><p class="k">6 · Show the model early</p><p>Clients compare with consumer AI. Self-hosting trades some polish for data control; agree that up front.</p></div>
+    </div>
+  </div>
+  <aside class="notes"><p>Internal page: hidden when Anonymise is on. These are for pre-sales and delivery, to shape the next statement of work. <b>Land:</b> items 1 and 3 belong in the contract, not in a kickoff conversation.</p></aside>
+</section>
+
+<section class="screen" id="rules" data-name="Rules for sales" data-internal>
+  <header class="sh"><div class="st"><p class="kicker">// How to sell it <span class="tag int">Internal</span></p><h2>What to show, what to promise, what to keep back.</h2></div></header>
+  <div class="body c2 lg eq">
+    <div class="card go">
+      <p class="k">Do</p>
+      <ul class="pts do">
+        <li>Show live features as live, and everything else as on staging, planned or an idea.</li>
+        <li>Switch Anonymise on for anyone not under NDA.</li>
+        <li>Be open about known limitations.</li>
+        <li>Send technical questions to the pre-sales rep.</li>
+        <li>Aim for a discovery call as the next step.</li>
+      </ul>
+    </div>
+    <div class="card warn">
+      <p class="k">Don't</p>
+      <ul class="pts dont">
+        <li>Give live demos. This page and its screenshots are the demo.</li>
+        <li>Quote pricing, hours or contract terms from this page.</li>
+        <li>Promise a staging or planned feature as shipped.</li>
+        <li>Jump to a quote before discovery.</li>
+      </ul>
+    </div>
+  </div>
+  <aside class="notes"><p>Internal page: hidden when Anonymise is on. Anonymise blurs the product name and logo in screenshots and swaps the client name in the text. It is a presentation aid, not access control. <b>Land:</b> technical questions go to the pre-sales rep.</p></aside>
+</section>
+</div>
+</main>
+
+<aside class="kit" id="kit" hidden aria-label="Sales kit">
+  <div class="kit-h"><b>Sales kit</b><button class="ibtn" id="kit-x" type="button" aria-label="Close the sales kit"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="kit-t" id="kit-t" role="tablist"></div>
+  <div class="kit-b" id="kit-b"></div>
+</aside>
+
+<div class="caption" id="caption" hidden role="region" aria-label="Tour">
+  <div class="cb"><p class="ck" id="cap-k"></p><button class="tbtn" id="cap-prev" type="button" aria-label="Previous stop">← Back</button><button class="tbtn pri" id="cap-next" type="button">Next →</button><button class="ibtn" id="cap-end" type="button" aria-label="End the tour"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div aria-live="polite"><h3 id="cap-h"></h3>
+  <p id="cap-x"></p>
+  <p class="cn" id="cap-n"></p></div>
+</div>
+
+<div class="lightbox" id="lightbox" hidden role="dialog" aria-modal="true" aria-label="Screenshot">
+  <img id="lb-img" alt="">
+  <div class="lb-bar"><span id="lb-cap"></span><button class="ibtn" id="lb-close" type="button" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+</div>
+<script>
+(function () {
+  var root = document.documentElement; root.classList.add('js');
+  var $ = function (id) { return document.getElementById(id); };
+  var NS = 'http://www.w3.org/2000/svg';
+  var store = { get: function (k) { try { return localStorage.getItem('deck.' + k); } catch (e) { return null; } }, set: function (k, v) { try { localStorage.setItem('deck.' + k, v); } catch (e) {} } };
+  var state = { anon: false, locked: false, notes: store.get('notes') === '1', sel: null, tour: null, panel: null, kit: null, view: null, present: false };
+  function T(s) { return String(s || '').replace(/\{P\}/g, state.anon ? 'the AI workspace' : 'PowerAI').replace(/\{Cc\}/g, state.anon ? 'The client' : 'Power Ray').replace(/\{C\}/g, state.anon ? 'the client' : 'Power Ray'); }
+  function esc(s) { return T(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'); }
+  function el(tag, attrs, text) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; return e; }
+
+  /* ================= data: the platform as built (from the seven code repositories) ================= */
+  var Z = {
+    src: { x: 20, y: 40, w: 250, h: 504, k: 'Sources', t: 'What it draws on', d: 'Everything the workspace can draw on. Documents and chat are live; meetings are on staging; project and finance apps are planned.' },
+    kh: { x: 320, y: 40, w: 260, h: 504, k: 'Knowledge Hub', t: 'Company memory', d: 'Files are read, indexed and held until an approver publishes them. Company-wide changes stay open to challenge for 48 hours.' },
+    eng: { x: 630, y: 40, w: 290, h: 504, k: 'Answer engine', t: 'How it thinks', d: 'The quality layer. It plans each request, finds evidence within the person’s access, asks a self-hosted model, and checks the answer before showing it.' },
+    wb: { x: 970, y: 40, w: 270, h: 504, k: 'Workbench', t: 'Where people work', d: 'One chat where people ask, draft and act. Every action that changes something waits on a review card.' },
+    out: { x: 1290, y: 40, w: 290, h: 504, k: 'Connected tools', t: 'Where it acts', d: 'Google Workspace and Microsoft 365 today, more apps next. One connector is the only part allowed to call outside systems.' },
+    mi: { x: 20, y: 584, w: 1220, h: 150, k: 'Meeting Intelligence · on staging', t: 'Meetings become tasks and knowledge', row: 1, lx: 270, d: 'Capture is the input, organisational memory is the product, execution is the outcome. Built and in testing; Phase 2 target 18 December.' },
+    gov: { x: 20, y: 774, w: 1560, h: 140, k: 'Governance', t: 'Under everything', row: 1, d: 'Sign-in, roles, audit and hosting apply to every part of the map. Access is checked again wherever evidence is used.' }
+  };
+  var COLX = { mi: [36, 365, 695, 1024], miw: 200 };
+  // id: [zone, slot, title, sub, status, layer, what, say, proof, shot (img|full|alt|tag), panel]
+  var N = {
+    docs: ['src', 0, 'Documents', 'Uploads, Drive, SharePoint', 'live', 'cap', 'Files are uploaded, or imported from Google Drive, OneDrive and SharePoint: PDF, Word, text and Markdown.', 'Your SOPs and policies go in as they are. Nobody rewrites them for the AI.', 'About 80 to 90 SOPs were loaded for acceptance testing.'],
+    chatfacts: ['src', 1.33, 'Facts from chat', 'Proposed as knowledge', 'live', 'cap', 'When someone states a new fact in a conversation, such as a per diem rate, the Workbench proposes it as company knowledge. It waits for an approver.', 'It learns from conversations, but a person decides what the company knows.', '', 'S5c|S5-knowledge-hub|A fact learned from chat, marked Pending and awaiting approval', 'tests'],
+    apps: ['src', 2.67, 'Company apps', 'Procore, QuickBooks, more', 'plan', 'cap', 'Project and finance systems. Procore sign-on is in progress and waits on the vendor. Reading data from these apps is a proposal, not committed work.', 'Next, the same engine reads your project and finance systems.', '', '', 'ideas'],
+    meets: ['src', 4, 'Meetings', 'Google Meet calls', 'stg', 'cap', 'Meetings the organiser chooses to record. Transcripts from the client’s previous notetaker are being imported, so history isn’t lost.', 'Meetings stop being a dead end.'],
+    ingest: ['kh', 0, 'Read and index', 'Parse, split, make searchable', 'live', 'qual', 'A background worker parses each file, splits it into passages and indexes them for search by meaning. It reports progress and an extraction confidence.', 'You see how well each document was read before anyone relies on it.'],
+    store: ['kh', 2, 'Approved knowledge', 'By department or company', 'live', 'qual', 'The company’s memory: documents and facts, each scoped to a department or the whole company, each with an approver. A new version replaces the old one.', 'One approved source of truth, not ten copies in ten folders.', '', 'S5-knowledge-hub|S5-knowledge-hub|The Knowledge Hub library with scope and status'],
+    review48: ['kh', 4, '48-hour review', 'For company-wide changes', 'live', 'qual', 'Company-wide knowledge can be flagged by another owner or director within 48 hours. A flagged item is pulled from answers until its author resolves it.', 'Nobody can quietly rewrite the company rule book.', 'The client asked for this rule on 10 August.'],
+    plan: ['eng', 0, 'Understand the request', 'Split it into parts', 'live', 'qual', 'One message can hold several requests. The engine works out each part, what it needs and whether it needs approval, and asks a clarifying question when a request is vague.', 'Ask three things in one message; get three answers.'],
+    find: ['eng', 1, 'Find the evidence', 'Within your access only', 'live', 'qual', 'Searches approved knowledge by meaning and by keyword, then re-ranks the passages. The search is limited to the person’s role and department. An empty permission returns nothing, not everything.', 'It can only answer from what you are allowed to open.'],
+    model: ['eng', 2, 'Self-hosted model', 'In the client’s own cloud', 'live', 'qual', 'An open-weight model served on GPUs inside the client’s own cloud project. It sits behind one interface, so it can be swapped.', 'Your data never goes to an outside AI provider.', 'In October the client weighed an outside model and stayed self-hosted.'],
+    check: ['eng', 3, 'Check the answer', 'Citations, maths, privacy', 'live', 'qual', 'Before anything is shown: every source is re-checked against the person’s access, calculations are recomputed, restricted employee details are withheld, and claims that can’t be tied to a source are removed.', 'Every answer is checked before anyone sees it.', '93% of core tests pass, against an 80% gate agreed with the client.', 'S4c|S4-policy-pushback|The Workbench declines a request that contradicts the hard hat policy and offers a compliant draft', 'quality'],
+    web: ['eng', 4, 'Web search', 'Off unless switched on', 'live', 'cap', 'Optional, per conversation. Identifying details are removed from the query before it leaves the network, and web sources are cited separately.', 'The web is there when you want it, and off when you don’t.'],
+    ask: ['wb', 0, 'You ask', 'A question or a request', 'live', 'cap', 'People type in plain words, attach files, and can refer back to other chats.', 'No prompts to learn. Ask it like you’d ask a colleague.', '', 'S1-workbench-home|S1-workbench-home|The Workbench home screen with suggested starting points'],
+    answers: ['wb', 1, 'Cited answers', 'Every line shows its source', 'live', 'cap', 'Answers come from company knowledge, with a numbered citation on each claim. It corrects a wrong assumption, and says so when it doesn’t know.', 'Ask anything, get an answer you can check.', '', 'S2c|S2-cited-answer|A Workbench answer where each line cites the safety SOP', 'conversations'],
+    drafts: ['wb', 2, 'Documents and reports', 'Memos, forms, charts, PDF', 'live', 'cap', 'Drafts memos, emails and full documents from company policy, fills in forms, compares documents, and builds report cards with charts. Missing facts are listed, not invented.', 'It drafts from your policies, and tells you what it couldn’t find.', '', 'S3c|S3-memo-draft|A drafted memo that lists missing facts before the cited draft', 'tests'],
+    actions: ['wb', 3, 'Review cards', 'Nothing sent until approved', 'live', 'cap', 'Sending an email, booking a meeting or changing team access each produce a review card that shows exactly what will happen. Each approved action runs once.', 'It can act for you, and never without asking.', '', 'S6c|S6-review-card|A review card for a calendar event with Approve and Reject buttons'],
+    tasks: ['wb', 4, 'Task board', 'Tasks from meetings', 'stg', 'cap', 'Approved tasks from meetings land on a team board with an owner, a priority and a link to the moment they were agreed.', 'Every meeting ends with owners, not just notes.', '', 'S9b-tasks-staging|S9b-tasks-staging|The task board on staging with tasks from a test meeting|stg'],
+    door: ['out', 0, 'The one door out', 'Only this part calls outside', 'live', 'qual', 'A single connector service holds every outside credential, encrypted. No other part of the platform can call an outside system.', 'There is exactly one door to the outside, and it is guarded.'],
+    gmail: ['out', 1, 'Gmail and Outlook', 'Read, search, send', 'live', 'cap', 'Each person connects their own Google or Microsoft account, and their mail stays visible only to them. Mail goes from their own account, so it keeps their signature and shows in their Sent folder.', 'It reads your inbox for you, and sends as you.', 'Accepted by {C} in acceptance testing, week of 12 October.'],
+    cal: ['out', 2, 'Calendars', 'Book, edit, Meet or Teams', 'live', 'cap', 'Books and edits meetings with Meet or Teams links, including recurring ones, and checks for clashes.', '“Book thirty minutes with the site lead tomorrow” is a complete request.'],
+    files: ['out', 3, 'Drive and SharePoint', 'Browse, open, import', 'live', 'cap', 'Browse Drive, OneDrive and SharePoint inside the workspace. A file enters company knowledge only when someone selects it and an approver agrees.', 'Your files stay where they are.'],
+    launcher: ['out', 4, 'App launcher', 'One sign-in to every app', 'plan', 'cap', 'Single sign-on through Google Workspace where the vendor supports it, and a login tile where it doesn’t. Procore sign-on is in progress and waits on the vendor; QuickBooks Online and RocketFuel come as login tiles.', 'One front door to every company app.', '', 'S8-integrations|S8-integrations|The Integrations page with Google and Microsoft connected|stg'],
+    recorder: ['mi', 0, 'Recorder', 'Joins, announces, records', 'stg', 'cap', 'A browser joins the Google Meet call the way a person does: it asks to be let in, posts a recording notice, and leaves if it can’t. It captures sound, screen, chat and who is speaking.', 'It never joins unannounced.', 'Passed internal tests in real calls with one to four people.'],
+    notes: ['mi', 1, 'Notes and tasks', 'Each tied to a moment', 'stg', 'qual', 'The model writes notes, decisions, risks and proposed tasks. Anything that can’t be tied to a real moment in the transcript is dropped.', 'If nobody said it, it isn’t in the notes.', '', 'S12-mi-meeting-page|S12-mi-meeting-page|A released meeting page from the design prototype, with timestamped notes and recommended next steps|proto'],
+    release: ['mi', 2, 'Review and release', 'The organiser decides', 'stg', 'cap', 'The organiser edits the notes, redacts what shouldn’t be shared, approves or rejects each proposed task, and releases the meeting to the people invited.', 'Nothing leaves draft until the organiser says so.', '', 'S10-mi-review-release|S10-mi-review-release|The organiser review screen from the design prototype, with notes, transcript and a Release meeting button|proto'],
+    prep: ['mi', 3, 'Meeting prep', 'A brief for each reader', 'stg', 'cap', 'Before a meeting: what earlier meetings with the same people left open, each linked to the moment it was said, plus an agenda and questions drafted from the organiser’s purpose. The aim is a brief built from every source and written for its reader.', 'Not last meeting’s summary: a brief written for you, for this meeting.', '', '', 'builder'],
+    signin: ['gov', 0, 'Company sign-in', 'Company accounts only', 'live', 'qual', 'Google sign-in, limited to the company’s own domain. Idle sessions sign out after 8 hours.', 'If you leave the company, you leave the workspace.'],
+    roles: ['gov', 1, 'Roles by department', 'Who sees what', 'live', 'qual', 'Owner, director, manager and field roles, by department. Access is checked again at every point evidence is used, and fails closed.', 'HR’s documents answer HR’s questions, and nobody else’s.', '', 'S7-governance|S7-governance|The Governance page with roles and departments; email addresses are blurred'],
+    audit: ['gov', 2, 'Audit log', 'Every key action recorded', 'live', 'qual', 'An append-only log of approvals, edits, sends and governance decisions, with filters and export.', 'You can always answer “who approved this?”', '', 'S7b-audit-log|S7b-audit-log|The audit log listing actions with who did them and when'],
+    cloud: ['gov', 3, 'The client’s own cloud', 'They administer it', 'live', 'qual', 'Everything runs in a Google Cloud project the client administers. {Cc} owns the system and its code.', 'Your cloud, your data, your code.'],
+    rel: ['gov', 4, 'Staging, then production', 'Tested before release', 'live', 'qual', 'Every change runs on staging first. Only the project owner can release to production, and each release is smoke-tested before people are switched over.', 'No surprises on a Monday morning.']
+  };
+  var TESTS = ['Combines sources', 'Is specific', 'Is personal', 'Shows its working', 'Proposes; a person decides'];
+  var NT = { chatfacts: [1, 1, 1, 1, 1], drafts: [1, 1, 1, 1, 1], prep: [1, 1, 0, 1, 1] };
+  // [from, to, kind, gate, text, opts]   opts.a = an action flow (traced one hop only)
+  var E = [
+    ['docs', 'ingest', 'fwd', null, 'Files go to a background worker that reads and indexes them.'],
+    ['ingest', 'store', 'fwd', ['lock', 'Approver'], 'Nothing becomes company knowledge until its approver says yes. Where the uploader is the only owner available, it publishes directly and the audit log records it.'],
+    ['chatfacts', 'store', 'fwd', ['lock', 'Approver'], 'A fact learned in chat waits as Pending. No answer uses it until it is approved.'],
+    ['store', 'review48', 'fwd', ['lock', 'Owners, 48 h'], 'Company-wide items can be flagged by another owner or director for 48 hours. The flag needs a reason and pulls the item from answers until it is resolved.'],
+    ['store', 'find', 'fwd', ['auto', 'Access filter'], 'Only passages the person’s role and department may open are searched. The filter is built in code and fails closed.'],
+    ['ask', 'plan', 'fwd', null, 'The request goes to the answer engine, which is internal: nothing outside the platform can call it.'],
+    ['plan', 'find', 'fwd', null, 'Each part of the request gets its own search.'],
+    ['find', 'model', 'fwd', null, 'The evidence is labelled and passed to the model with the question. Retrieved text is treated as untrusted, so instructions hidden in a document are not obeyed.'],
+    ['model', 'check', 'fwd', ['auto', 'Answer check'], 'The draft answer is checked in code: citations must point to real evidence, numbers are recomputed, and access to every source is checked again.'],
+    ['check', 'answers', 'fwd', null, 'Only a checked answer reaches the person.'],
+    ['check', 'drafts', 'fwd', null, 'Drafts and reports pass the same checks as answers.'],
+    ['check', 'actions', 'fwd', null, 'A request to act is checked for safety and becomes a review card. The engine proposes; it never acts itself.', { a: 1 }],
+    ['actions', 'door', 'fwd', ['lock', 'You approve'], 'An action runs only after its review card is approved, and only once. Anything going outside the company needs a separate permission.', { a: 1 }],
+    ['door', 'gmail', 'fwd', null, 'Mail is read and sent through the person’s own connection.', { a: 1, s: 'r', t: 'r', k: 16 }],
+    ['door', 'cal', 'fwd', null, 'Meetings are booked and edited on the person’s own calendar.', { a: 1, s: 'r', t: 'r', k: 28 }],
+    ['door', 'files', 'fwd', null, 'Files are browsed where they live. Nothing is copied unless someone imports it.', { a: 1, s: 'r', t: 'r', k: 40 }],
+    ['door', 'launcher', 'plan', null, 'Planned: sign-on to more company apps through the same door.', { a: 1, s: 'r', t: 'r', k: 52 }],
+    ['meets', 'recorder', 'fwd', ['auto', 'Recording notice'], 'The recorder posts a notice in the call. If it can’t, it leaves without recording.', { pts: [[136, 520], [136, 608], [136, 650]], g: 0 }],
+    ['recorder', 'notes', 'fwd', ['auto', 'Tied to a moment'], 'A point or task with no matching moment in the transcript is dropped.'],
+    ['notes', 'release', 'fwd', ['lock', 'Organiser'], 'The organiser reviews, edits and redacts before anyone else sees the meeting.'],
+    ['release', 'store', 'ret', ['lock', 'Approver'], 'Memories from a meeting go through the same approval as any other knowledge.', { pts: [[740, 650], [740, 564], [605, 564], [605, 336], [564, 336]], g: 1 }],
+    ['release', 'tasks', 'fwd', null, 'Tasks the organiser approved go to the board; rejected ones are dropped.', { pts: [[850, 650], [850, 564], [945, 564], [945, 489], [986, 489]] }],
+    ['release', 'prep', 'fwd', null, 'What earlier meetings left open feeds the next brief, each item linked to the moment it was said.'],
+    ['tasks', 'prep', 'fwd', null, 'Open and overdue tasks feed the brief.']
+  ];
+  // links that exist but are not drawn, used for tracing: [from, to, planned, action]
+  var H = [['cal', 'prep'], ['gmail', 'prep', 1], ['store', 'prep', 1], ['roles', 'prep'], ['gmail', 'find'], ['files', 'ingest'], ['web', 'find'], ['roles', 'find'], ['signin', 'ask'], ['actions', 'audit'], ['cloud', 'model'], ['apps', 'launcher', 1], ['apps', 'find', 1], ['release', 'find']];
+  var ZF = { src: 'knowledge', kh: 'knowledge', eng: 'workbench', wb: 'workbench', out: 'tools', mi: 'meetings', gov: 'governance' };
+  var STN = { live: 'Live', stg: 'On staging', plan: 'Planned' }, LYN = { cap: 'Capability', qual: 'Quality of reasoning' };
+
+  /* ---------- tours ---------- */
+  var TOURS = {
+    main: { name: 'The full tour', stops: [
+      { h: '{P} on one map', x: 'Knowledge comes in on the left; people work on the right. A lock is where a person approves; a shield is an automatic check. Live in production since 31 October 2026.', f: 'all', n: 'One workspace that knows the company, acts inside its tools, and stays governed. Phase 2, Meeting Intelligence, is due 18 December.' },
+      { h: 'The problem it solves', x: 'Company knowledge was everywhere, and AI couldn’t be trusted with it.', p: 'problem' },
+      { h: 'Nothing becomes knowledge without an approver', x: 'Documents are read and indexed, then wait. Company-wide changes stay open to challenge for 48 hours.', f: ['docs', 'chatfacts', 'ingest', 'store', 'review48'], s: 'e:ingest>store' },
+      { h: 'Ask anything, get an answer you can check', x: 'Every line of the answer shows where it came from.', f: ['ask', 'answers', 'plan', 'check'], s: 'answers' },
+      { h: 'Every answer is checked before anyone sees it', x: 'The engine plans, finds evidence within your access, asks a self-hosted model, then checks the result in code.', f: ['plan', 'find', 'model', 'check', 'web'], s: 'check', n: 'This zone is the quality layer. It took the hardest work.' },
+      { h: 'It acts in your tools, only when you approve', x: 'A review card shows exactly what will happen. One connector is the only door to the outside.', f: ['actions', 'door', 'gmail', 'cal', 'files'], s: 'actions' },
+      { h: 'Built for a company that can’t leak employee data', x: 'Company sign-in, roles by department, a full audit log, all in the client’s own cloud.', f: ['signin', 'roles', 'audit'], hl: ['signin', 'roles', 'audit', 'cloud', 'rel'], s: 'roles' },
+      { h: 'What we mean by intelligence', x: 'Two layers: what the system can do, and how well it thinks. Five tests decide whether a feature is intelligent.', p: 'intelligence' },
+      { h: 'Meeting prep: many sources, one brief', x: 'Everything lit on the map feeds the brief: earlier meetings, open tasks, the calendar, mail, approved knowledge and the reader’s own role.', f: 'all', s: 'prep', tr: 1, nod: 1, n: 'On staging today, prep uses earlier meetings, the organiser’s purpose and attendees, filtered by what each person may see. Documents, email and per-reader briefs come next.' },
+      { h: 'Build the brief yourself', x: 'Switch sources on and off, change the reader, and watch the brief change.', p: 'builder' },
+      { h: 'Two more features that pass the same tests', x: 'Knowledge capture and policy-checked drafts. Both are live.', p: 'tests' },
+      { h: 'What a user gets from every answer', x: 'Six properties, one measured result.', p: 'quality' },
+      { h: 'The conversations it can now hold', x: 'Real prompts from the client’s acceptance tests.', p: 'conversations' },
+      { h: 'Meetings become tasks and knowledge', x: 'Record, write notes tied to real moments, let the organiser release, and send tasks and memories where they belong.', f: ['notes', 'release', 'prep'], hl: ['meets', 'recorder', 'notes', 'release', 'prep', 'tasks', 'store'], s: 'release', n: 'Built and on staging; the review screenshot is from the design prototype.' },
+      { h: 'What’s next', x: 'One sign-in to every company app, then project and finance data. The dashed items are planned.', f: 'all', lens: 'plan', s: 'launcher', nod: 1 },
+      { h: 'How to sell it', x: 'The pitch, what to listen for, and answers to objections are in the Sales kit, top right. Each one can show its place on the map.', f: 'all', kit: 'pitch' }
+    ] },
+    answer: { name: 'A question becomes a cited answer', stops: [
+      { h: 'Someone asks a question', x: '“What’s the minimum PPE on our job sites?” typed in plain words.', f: ['ask', 'plan'], s: 'ask' },
+      { h: 'The engine works out what is being asked', x: 'One message can hold several requests. Each part is planned separately.', f: ['plan', 'find'], s: 'plan' },
+      { h: 'It searches only what this person may open', x: 'The access filter is applied before the search, and fails closed.', f: ['store', 'find', 'roles'], s: 'e:store>find' },
+      { h: 'A self-hosted model writes the answer', x: 'It runs in the client’s own cloud. Nothing goes to an outside AI provider.', f: ['find', 'model', 'cloud'], s: 'model' },
+      { h: 'The answer is checked in code', x: 'Citations, calculations, privacy and access are verified before anything is shown.', f: ['model', 'check'], s: 'e:model>check' },
+      { h: 'The person gets an answer they can check', x: 'Each line cites the safety SOP it came from.', f: ['check', 'answers'], s: 'answers' }
+    ] },
+    meeting: { name: 'A meeting becomes approved tasks', stops: [
+      { h: 'The recorder joins like a person', x: 'It asks to be let in, posts a recording notice, and leaves if it can’t.', f: ['meets', 'recorder'], s: 'recorder' },
+      { h: 'Notes and tasks are tied to real moments', x: 'Anything the transcript doesn’t support is dropped.', f: ['recorder', 'notes'], s: 'notes' },
+      { h: 'The organiser reviews and releases', x: 'They edit, redact, and approve or reject each proposed task.', f: ['notes', 'release'], s: 'e:notes>release' },
+      { h: 'Tasks go to the board, memories to the Knowledge Hub', x: 'Memories pass the same approval as any other knowledge.', f: ['release', 'tasks', 'store'], s: 'tasks' },
+      { h: 'The next meeting starts prepared', x: 'What was left open feeds the next brief.', f: ['release', 'tasks', 'prep'], s: 'prep' }
+    ] },
+    fact: { name: 'A fact from chat becomes knowledge', stops: [
+      { h: 'Someone states a fact in a conversation', x: '“The superintendent per diem is $135.”', f: ['chatfacts', 'ask'], s: 'chatfacts' },
+      { h: 'It waits for an approver', x: 'It shows as Pending. No answer uses it yet.', f: ['chatfacts', 'store'], s: 'e:chatfacts>store' },
+      { h: 'Once approved, everyone’s answers can use it', x: 'Within the department it was scoped to.', f: ['store', 'find'], s: 'store' },
+      { h: 'Company-wide changes can still be challenged', x: 'Another owner or director has 48 hours to flag it.', f: ['store', 'review48'], s: 'review48' }
+    ] },
+    action: { name: 'Booking a meeting from chat', stops: [
+      { h: 'A request in plain words', x: '“Book a 30-minute meeting tomorrow afternoon to review the PPE policy.”', f: ['ask', 'plan'], s: 'ask' },
+      { h: 'The engine proposes; it doesn’t act', x: 'It works out the time, the attendee and the calendar, and asks if anything is unclear.', f: ['ask', 'plan', 'check', 'actions'], s: 'plan' },
+      { h: 'A review card shows exactly what will happen', x: 'Who is invited, when, and that an email will be sent.', f: ['actions', 'door'], s: 'actions' },
+      { h: 'Only then does it reach the calendar', x: 'Through the one connector, once, and the audit log records it.', f: ['door', 'cal', 'audit'], s: 'e:actions>door' }
+    ] }
+  };
+  /* ---------- sales kit ---------- */
+  var KIT = {
+    pitch: { name: 'Pitch', html: function () { return '<div class="quote">We built an AI workspace for a US solar contractor. It answers from their own policies with citations, checks every answer before anyone sees it, works inside their mail and calendar, and nothing goes out without approval. It went live five and a half months after kick-off.<cite>The pitch</cite></div><p class="kicker">Then ask</p><ol class="qs"><li>How many apps do your people sign into, and where do your SOPs live?</li><li>Which decisions must never be made without a person?</li><li>Can your company data leave your own cloud?</li><li>What would you ask your company’s data if you knew the answer would be right?</li></ol><p class="foot">Who it fits: mid-size companies with many SOPs and policies, field and office staff, Google Workspace or Microsoft 365, sensitive employee data, and a reason not to send it to public AI. Construction and energy first.</p>'; } },
+    listen: { name: 'Listen for', items: [
+      ['“Our people can’t find the latest SOP.”', 'One approved source, and answers that cite it.', ['store', 'answers']],
+      ['“We banned ChatGPT.”', 'A self-hosted model in their own cloud.', ['model', 'cloud']],
+      ['“We live in Outlook and SharePoint.”', 'It reads and acts inside both, with approval.', ['gmail', 'cal', 'files', 'actions']],
+      ['“Our meetings produce no follow-up.”', 'Notes become approved tasks with owners.', ['notes', 'release', 'tasks']],
+      ['“We have ten apps and ten logins.”', 'One sign-in and one place to open them. Planned.', ['launcher', 'apps']]
+    ] },
+    objections: { name: 'Objections', items: [
+      ['“Is our data safe?”', 'A self-hosted model, in your own cloud. Nothing goes to outside AI providers, and one guarded connector is the only door out.', ['model', 'cloud', 'door']],
+      ['“We have Copilot or ChatGPT.”', 'This is grounded in your documents, with your roles and your approvals.', ['store', 'roles', 'actions']],
+      ['“We’ll just plug in Claude.”', '{Cc} weighed an outside model and stayed self-hosted, for data control and to avoid lock-in. The model stays swappable.', ['model']],
+      ['“AI makes things up.”', 'Every answer is checked in code before anyone sees it. Core tests rose from 42% to 93%.', ['check', 'find']],
+      ['“How long, and how risky?”', 'Phased, with weekly releases, staging first, and you own the code.', ['rel', 'cloud']]
+    ] },
+    proof: { name: 'Proof points', html: function () {
+      var rows = [['Kick-off to production', 'Five and a half months', '18 May to 31 Oct'], ['Releases', '8, v0.1 to v1.4', 'to 16 Nov'], ['Google and Microsoft integrations', 'Accepted by the client', '12 Oct'], ['Release gate agreed with the client', '80% of core tests, no critical or safety fails', '30 Oct'], ['Core tests passing', '93%, team’s own run', '11 Nov'], ['Test suite', '361 tests, 26 categories', 'Nov'], ['Meeting recorder', 'Passed tests in real calls', '16 Nov'], ['Where data lives', 'Self-hosted model, client’s cloud', 'verified 16 Nov'], ['Ownership', 'The client owns the code', 'agreed 28 Apr']];
+      if (!state.anon) rows.push(['Merged pull requests (internal)', '360 across 7 repositories', 'to 16 Nov'], ['Phase 1 (internal)', 'Delivered on its estimate', '10 Aug']);
+      return '<table class="ptab"><tbody>' + rows.map(function (r) { return '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td><td>' + esc(r[2]) + '</td></tr>'; }).join('') + '</tbody></table><p class="foot">The 93% run leaves out 8 tests that wait on documents not yet loaded, and has not been re-run independently on production.</p>';
+    } }
+  };
+  var PANELS = [['features', 'Feature list'], ['problem', 'The problem'], ['intelligence', 'Two layers of intelligence'], ['builder', 'Build a prep brief'], ['tests', 'The five tests, applied'], ['quality', 'Answer quality'], ['conversations', 'Conversations it can hold'], ['ideas', 'Ideas we have proposed'], ['fit', 'Who it fits'], ['built', 'How it’s built']];
+  var INTERNAL = [['delivery', 'How we delivered it'], ['lessons', 'What we learned'], ['rules', 'Rules for sales']];
+
+  /* ================= map rendering ================= */
+  var map = $('map'), canvas = $('canvas'), FULL = { x: 8, y: 40, w: 1600, h: 874 };
+  var pos = {}, edgeEls = {}, nodeEls = {}, zoneEls = {};
+  function nodeBox(id) {
+    var n = N[id], z = Z[n[0]], i = n[1];
+    if (n[0] === 'mi') return { x: COLX.mi[i], y: z.y + 66, w: COLX.miw, h: 62 };
+    if (z.row) { var w = (z.w - 32 - 24 * 4) / 5; return { x: z.x + 16 + i * (w + 24), y: z.y + 62, w: w, h: 62 }; }
+    return { x: z.x + 16, y: z.y + 74 + i * 86, w: z.w - 32, h: 62 };
+  }
+  function side(b, s) { return s === 'l' ? [b.x, b.y + b.h / 2] : s === 'r' ? [b.x + b.w, b.y + b.h / 2] : s === 't' ? [b.x + b.w / 2, b.y] : [b.x + b.w / 2, b.y + b.h]; }
+  function route(e) {
+    var o = e[5] || {}, a = pos[e[0]], b = pos[e[1]];
+    if (o.pts) { var p = o.pts, d = 'M' + p[0], i; for (i = 1; i < p.length - 1; i++) { var q = p[i], pr = p[i - 1], nx = p[i + 1], r = 14; var v1 = [Math.sign(q[0] - pr[0]), Math.sign(q[1] - pr[1])], v2 = [Math.sign(nx[0] - q[0]), Math.sign(nx[1] - q[1])]; d += ' L' + (q[0] - v1[0] * r) + ',' + (q[1] - v1[1] * r) + ' Q' + q + ' ' + (q[0] + v2[0] * r) + ',' + (q[1] + v2[1] * r); } d += ' L' + p[p.length - 1]; var gi = o.g != null ? o.g : Math.floor((p.length - 1) / 2); return { d: d, mid: [(p[gi][0] + p[gi + 1][0]) / 2, (p[gi][1] + p[gi + 1][1]) / 2], end: p[p.length - 1], dir: [Math.sign(p[p.length - 1][0] - p[p.length - 2][0]), Math.sign(p[p.length - 1][1] - p[p.length - 2][1])] }; }
+    var s = o.s, t = o.t, dx = (b.x + b.w / 2) - (a.x + a.w / 2), dy = (b.y + b.h / 2) - (a.y + a.h / 2);
+    if (!s) { if (Math.abs(dx) < 60) { s = dy > 0 ? 'b' : 't'; t = dy > 0 ? 't' : 'b'; } else { s = dx > 0 ? 'r' : 'l'; t = dx > 0 ? 'l' : 'r'; } }
+    var p0 = side(a, s), p1 = side(b, t), c0, c1, k;
+    if (s === t && (s === 'l' || s === 'r')) { k = (o.k || 60) * (s === 'l' ? -1 : 1); c0 = [p0[0] + k, p0[1]]; c1 = [p1[0] + k, p1[1]]; }
+    else if (s === 'b' || s === 't') { k = Math.abs(p1[1] - p0[1]) / 2; c0 = [p0[0], p0[1] + (s === 'b' ? k : -k)]; c1 = [p1[0], p1[1] + (t === 't' ? -k : k)]; }
+    else { k = Math.max(30, Math.abs(p1[0] - p0[0]) / 2); c0 = [p0[0] + (s === 'r' ? k : -k), p0[1]]; c1 = [p1[0] + (t === 'l' ? -k : k), p1[1]]; }
+    var m = [(p0[0] + 3 * c0[0] + 3 * c1[0] + p1[0]) / 8, (p0[1] + 3 * c0[1] + 3 * c1[1] + p1[1]) / 8];
+    return { d: 'M' + p0 + ' C' + c0 + ' ' + c1 + ' ' + p1, mid: m, end: p1, dir: t === 'l' ? [1, 0] : t === 'r' ? [-1, 0] : t === 't' ? [0, 1] : [0, -1] };
+  }
+  function arrow(end, dir) { var x = end[0], y = end[1], a = 9, b = 5; return dir[0] ? 'M' + x + ',' + y + ' l' + (-dir[0] * a) + ',' + (-b) + ' v' + (2 * b) + ' z' : 'M' + x + ',' + y + ' l' + (-b) + ',' + (-dir[1] * a) + ' h' + (2 * b) + ' z'; }
+  var ICON = { lock: 'M-4,-1 v-3 a4,4 0 0 1 8,0 v3 M-6,-1 h12 v8 h-12 z', auto: 'M0,-7 l6,2.5 v4 c0,4 -3,6.5 -6,7.5 c-3,-1 -6,-3.5 -6,-7.5 v-4 z M-2.5,0 l2,2 l3.5,-4' };
+  function drawMap() {
+    map.textContent = '';
+    var gZ = el('g'), gE = el('g'), gN = el('g'), gG = el('g'); map.appendChild(gZ); map.appendChild(gE); map.appendChild(gN); map.appendChild(gG);
+    Object.keys(Z).forEach(function (id) { var z = Z[id], g = el('g', { 'class': 'gz', 'data-z': id, tabindex: 0, role: 'button', 'aria-label': z.k + ': ' + z.t });
+      g.appendChild(el('rect', { 'class': 'zone z-' + id, x: z.x, y: z.y, width: z.w, height: z.h, rx: 16 }));
+      var lx = z.x + (z.lx || 16); g.appendChild(el('text', { 'class': 'zl', x: lx, y: z.y + 26 }, z.k)); g.appendChild(el('text', { 'class': 'zt', x: lx, y: z.y + 52 }, z.t));
+      gZ.appendChild(g); zoneEls[id] = g; });
+    Object.keys(N).forEach(function (id) { pos[id] = nodeBox(id); });
+    E.forEach(function (e) { var r = route(e), key = e[0] + '>' + e[1], g = el('g', { 'class': 'edge k-' + e[2], 'data-e': key });
+      g.appendChild(el('path', { 'class': 'ep', d: r.d })); g.appendChild(el('path', { 'class': 'ahd', d: arrow(r.end, r.dir) })); g.appendChild(el('path', { 'class': 'hit', d: r.d }));
+      gE.appendChild(g); edgeEls[key] = g;
+      if (e[3]) { var lab = e[3][1], w = lab.length * 7.1 + 38, gg = el('g', { 'class': 'gate ' + e[3][0], 'data-e': key, transform: 'translate(' + r.mid[0] + ',' + r.mid[1] + ')', tabindex: 0, role: 'button', 'aria-label': (e[3][0] === 'lock' ? 'A person approves: ' : 'Automatic check: ') + lab });
+        gg.appendChild(el('rect', { 'class': 'gp', x: -w / 2, y: -13, width: w, height: 26, rx: 13 })); gg.appendChild(el('circle', { 'class': 'gc', r: 16 })); gg.appendChild(el('path', { 'class': 'gi-p', d: ICON[e[3][0]], transform: 'translate(' + (-w / 2 + 16) + ',0)' })); gg.appendChild(el('path', { 'class': 'gi-c', d: ICON[e[3][0]], transform: 'scale(1.35)' }));
+        gg.appendChild(el('text', { x: -w / 2 + 29, y: 4 }, lab)); gG.appendChild(gg); g._gate = gg; }
+    });
+    Object.keys(N).forEach(function (id) { var n = N[id], b = pos[id], g = el('g', { 'class': 'node s-' + n[4], 'data-n': id, tabindex: 0, role: 'button', 'aria-label': n[2] + ', ' + STN[n[4]] });
+      g.appendChild(el('rect', { 'class': 'nb', x: b.x, y: b.y, width: b.w, height: b.h, rx: 10 })); g.appendChild(el('rect', { 'class': 'bar', x: b.x, y: b.y + 10, width: 5, height: b.h - 20, rx: 2.5 }));
+      g.appendChild(el('text', { 'class': 'nt', x: b.x + 16, y: b.y + 27 }, n[2])); g.appendChild(el('text', { 'class': 'ns', x: b.x + 16, y: b.y + 47 }, n[3]));
+      if (n[4] !== 'live' && n[0] !== 'mi') g.appendChild(el('text', { 'class': 'nst', x: b.x + b.w - 10, y: b.y + 16, 'text-anchor': 'end' }, STN[n[4]].toUpperCase())); gN.appendChild(g); nodeEls[id] = g; });
+  }
+  /* ----- view: pan, zoom, focus ----- */
+  var anim = null;
+  function setView(v) { state.view = v; map.setAttribute('viewBox', v.x + ' ' + v.y + ' ' + v.w + ' ' + v.h); var sc = canvas.clientWidth / v.w; map.classList.toggle('far', sc < 0.72); }
+  function insets() { var wide = window.innerWidth >= 760, d = $('detail'), open = d && !d.hidden; return { l: 0, t: wide && !state.present && !state.tour ? 46 : 10, r: wide && open ? d.offsetWidth + 10 : 0, b: state.tour ? (cap.offsetHeight || 150) + 26 : !wide && open ? d.offsetHeight + 6 : wide && !state.present ? ($('legend').offsetHeight || 40) + 20 : 8 }; }
+  function fitBox(b, pad, ins) { ins = ins || { l: 0, t: 0, r: 0, b: 0 }; var cw = canvas.clientWidth || 1000, ch = canvas.clientHeight || 600, aw = Math.max(180, cw - ins.l - ins.r), ah = Math.max(140, ch - ins.t - ins.b), sc = Math.min(aw / (b.w + pad * 2), ah / (b.h + pad * 2), 1.45); return { x: b.x + b.w / 2 - (ins.l + aw / 2) / sc, y: b.y + b.h / 2 - (ins.t + ah / 2) / sc, w: cw / sc, h: ch / sc }; }
+  function go(v, quick) { if (anim) cancelAnimationFrame(anim); var a = state.view; if (!a || quick || (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches)) { setView(v); return; }
+    var t0 = performance.now(); (function step(t) { var k = Math.min(1, (t - t0) / 450), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2; setView({ x: a.x + (v.x - a.x) * e, y: a.y + (v.y - a.y) * e, w: a.w + (v.w - a.w) * e, h: a.h + (v.h - a.h) * e }); if (k < 1) anim = requestAnimationFrame(step); })(t0); }
+  function focus(ids, quick) { state.focus = ids; if (!ids || ids === 'all') { go(fitBox(FULL, 6, insets()), quick); return; }
+    var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; ids.forEach(function (id) { var b = pos[id]; if (!b) return; x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.w); y1 = Math.max(y1, b.y + b.h); });
+    go(fitBox({ x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, 64, insets()), quick); }
+  function reveal(id) { var b = pos[id], v = state.view; if (!b || !v) return; var ins = insets(), cw = canvas.clientWidth, ch = canvas.clientHeight, sc = cw / v.w, m = 22 / sc, x0 = v.x + ins.l / sc + m, x1 = v.x + (cw - ins.r) / sc - m, y0 = v.y + ins.t / sc + m, y1 = v.y + (ch - ins.b) / sc - m, dx = 0, dy = 0;
+    if (b.x + b.w > x1) dx = b.x + b.w - x1; if (b.x - dx < x0) dx = b.x - x0; if (b.y + b.h > y1) dy = b.y + b.h - y1; if (b.y - dy < y0) dy = b.y - y0; if (dx || dy) go({ x: v.x + dx, y: v.y + dy, w: v.w, h: v.h }); }
+  function zoomBy(f, cx, cy) { var v = state.view, w = Math.max(420, Math.min(4200, v.w * f)), k = w / v.w; cx = cx == null ? v.x + v.w / 2 : cx; cy = cy == null ? v.y + v.h / 2 : cy; go({ x: cx - (cx - v.x) * k, y: cy - (cy - v.y) * k, w: w, h: v.h * k }, true); }
+  function svgPt(ev) { var r = map.getBoundingClientRect(), v = state.view, sc = Math.min(r.width / v.w, r.height / v.h); return [v.x + v.w / 2 + (ev.clientX - r.left - r.width / 2) / sc, v.y + v.h / 2 + (ev.clientY - r.top - r.height / 2) / sc, sc]; }
+  var drag = null, pts = {}, pinch = null;
+  function two() { var k = Object.keys(pts); return k.length === 2 ? [pts[k[0]], pts[k[1]]] : null; }
+  map.addEventListener('pointerdown', function (ev) { pts[ev.pointerId] = [ev.clientX, ev.clientY]; var t = two(); if (t) { drag = null; map.classList.remove('drag'); pinch = { d: Math.hypot(t[0][0] - t[1][0], t[0][1] - t[1][1]) || 1, v: state.view }; return; } drag = { x: ev.clientX, y: ev.clientY, v: state.view, moved: false, target: ev.target }; });
+  window.addEventListener('pointermove', function (ev) { if (pts[ev.pointerId]) pts[ev.pointerId] = [ev.clientX, ev.clientY]; var t = two();
+    if (pinch && t) { var r = map.getBoundingClientRect(), v = pinch.v, sc0 = r.width / v.w, cx = v.x + ((t[0][0] + t[1][0]) / 2 - r.left) / sc0, cy = v.y + ((t[0][1] + t[1][1]) / 2 - r.top) / sc0, w = Math.max(420, Math.min(4200, v.w * pinch.d / (Math.hypot(t[0][0] - t[1][0], t[0][1] - t[1][1]) || 1))), k = w / v.w; setView({ x: cx - (cx - v.x) * k, y: cy - (cy - v.y) * k, w: w, h: v.h * k }); return; }
+    if (!drag) return; var dx = ev.clientX - drag.x, dy = ev.clientY - drag.y; if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 6) return; drag.moved = true; map.classList.add('drag'); var sc = svgPt(ev)[2]; setView({ x: drag.v.x - dx / sc, y: drag.v.y - dy / sc, w: drag.v.w, h: drag.v.h }); });
+  function pup(ev) { delete pts[ev.pointerId]; if (pinch) { pinch = null; drag = null; return; } if (!drag) return; var d = drag; drag = null; map.classList.remove('drag'); if (!d.moved && ev.type === 'pointerup') pick(d.target); }
+  window.addEventListener('pointerup', pup); window.addEventListener('pointercancel', pup);
+  map.addEventListener('wheel', function (ev) { ev.preventDefault(); var p = svgPt(ev); zoomBy(ev.deltaY > 0 ? 1.15 : 0.87, p[0], p[1]); }, { passive: false });
+  map.addEventListener('keydown', function (ev) { if (ev.key === 'Enter' || ev.key === ' ') { pick(ev.target); ev.preventDefault(); ev.stopPropagation(); } });
+  function pick(t) { var g = t.closest ? t.closest('[data-n],[data-e],[data-z]') : null; if (!g) { select(null); return; } if (g.dataset.n) { select(g.dataset.n); if (window.innerWidth < 760) focus([g.dataset.n].concat(links(0, g.dataset.n).concat(links(1, g.dataset.n)).map(function (l) { return l[0]; })).slice(0, 3)); else reveal(g.dataset.n); } else if (g.dataset.e) select('e:' + g.dataset.e); else select('z:' + g.dataset.z); }
+
+  /* ================= selection, lenses, trace ================= */
+  function links(dir, id) { var out = []; E.forEach(function (e) { if (e[dir ? 0 : 1] === id) out.push([e[dir ? 1 : 0], e[2] === 'plan', !!(e[5] && e[5].a)]); }); H.forEach(function (h) { if (h[dir ? 0 : 1] === id) out.push([h[dir ? 1 : 0], !!h[2], !!h[3]]); }); return out; }
+  function closure(id, dir) { var seen = {}, q = [id]; while (q.length) { var c = q.shift(); links(dir, c).forEach(function (l) { if (l[2] && c !== id) return; if (!seen[l[0]] && l[0] !== id) { seen[l[0]] = 1; q.push(l[0]); } }); } return seen; }
+  function paint() {
+    var ls = $('lens-status').value, ll = $('lens-layer').value, gates = $('lens-gates').checked, trace = $('lens-trace').checked, sel = state.sel, lit = null, selNode = sel && N[sel] ? sel : null, selEdge = sel && sel.indexOf('e:') === 0 ? sel.slice(2) : null;
+    if (state.hl) { lit = {}; state.hl.forEach(function (i) { lit[i] = 1; }); }
+    else if (selNode && trace) { lit = {}; var up = closure(selNode, 0), dn = closure(selNode, 1), k; for (k in up) lit[k] = 1; for (k in dn) lit[k] = 1; lit[selNode] = 1; }
+    else if (selEdge) { lit = {}; selEdge.split('>').forEach(function (i) { lit[i] = 1; }); }
+    else if (sel && sel.indexOf('z:') === 0) { lit = {}; Object.keys(N).forEach(function (i) { if (N[i][0] === sel.slice(2)) lit[i] = 1; }); }
+    var gateNodes = {}; if (gates) E.forEach(function (e) { if (e[3] && e[3][0] === 'lock') { gateNodes[e[0]] = gateNodes[e[1]] = 1; } });
+    Object.keys(N).forEach(function (id) { var n = N[id], g = nodeEls[id], off = (ls && n[4] !== ls) || (ll && n[5] !== ll) || (gates && !gateNodes[id]) || (lit && !lit[id]);
+      g.classList.toggle('dim', !!off); g.classList.toggle('sel', id === selNode); g.classList.toggle('lit', !!(lit && lit[id] && id !== selNode && (state.hl || trace))); });
+    E.forEach(function (e) { var key = e[0] + '>' + e[1], g = edgeEls[key], off = nodeEls[e[0]].classList.contains('dim') || nodeEls[e[1]].classList.contains('dim') || (gates && !(e[3] && e[3][0] === 'lock'));
+      g.classList.toggle('dim', !!off); g.classList.toggle('sel', key === selEdge); if (g._gate) g._gate.classList.toggle('dim', !!off || (gates && e[3][0] !== 'lock')); });
+    Object.keys(Z).forEach(function (id) { zoneEls[id].classList.toggle('dim', false); });
+  }
+  function chip(id, planned) { return '<button type="button" data-go="' + id + '"' + (planned ? ' class="pl" title="Planned"' : '') + '>' + esc(N[id][2]) + (planned ? ' (planned)' : '') + '</button>'; }
+  function shotHTML(spec) { var p = spec.split('|'), img = 'shots/' + p[0], full = 'shots/' + p[1], a = state.anon ? '-anon' : ''; return '<figure class="shot"><button class="frame" type="button" data-full="' + full + '.jpg" data-full-anon="' + full + '-anon.jpg" aria-label="Enlarge screenshot: ' + esc(p[2]) + '"><span class="chrome" aria-hidden="true"><i></i><i></i><i></i></span><img src="' + img + a + '.jpg" data-o="' + img + '.jpg" data-anon="' + img + '-anon.jpg" alt="' + esc(p[2]) + '"></button>' + (p[3] ? '<figcaption><span class="tag ' + p[3] + '">' + (p[3] === 'proto' ? 'Design prototype' : 'On staging') + '</span></figcaption>' : '') + '</figure>'; }
+  function renderDetail() {
+    var d = $('detail'), sel = state.sel, h = '';
+    if (!sel || state.nod) { d.hidden = true; return; }
+    var close = '<button class="ibtn" type="button" id="d-close" aria-label="Close details"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+    if (N[sel]) { var n = N[sel], z = Z[n[0]], inn = links(0, sel), out = links(1, sel);
+      h = '<p class="dk"><span>' + esc(z.k) + '</span>' + close + '</p><h3>' + esc(n[2]) + '</h3><p class="tags"><span class="tag ' + n[4] + '">' + STN[n[4]] + '</span><span class="tag int">' + LYN[n[5]] + '</span></p><p>' + esc(n[6]) + '</p>';
+      if (n[7]) h += '<h4>Say it like this</h4><p class="say">' + esc(n[7]) + '</p>';
+      if (n[8]) h += '<p class="proof">' + esc(n[8]) + '</p>';
+      if (n[9]) h += shotHTML(n[9]);
+      if (NT[sel]) h += '<h4>The five tests</h4><ul class="tst">' + TESTS.map(function (t, i) { return '<li' + (NT[sel][i] ? '' : ' class="no"') + '>' + t + (NT[sel][i] ? '' : ': next') + '</li>'; }).join('') + '</ul>';
+      if (inn.length) h += '<h4>Fed by</h4><p class="lnk">' + inn.map(function (l) { return chip(l[0], l[1]); }).join('') + '</p>';
+      if (out.length) h += '<h4>Feeds</h4><p class="lnk">' + out.map(function (l) { return chip(l[0], l[1]); }).join('') + '</p>';
+      if (n[10]) h += '<button type="button" class="golink" data-panel="' + n[10] + '">Look closer: ' + esc(panelName(n[10])) + ' →</button>';
+    } else if (sel.indexOf('e:') === 0) { var e = E.filter(function (x) { return x[0] + '>' + x[1] === sel.slice(2); })[0], g = e[3];
+      h = '<p class="dk"><span>' + (e[2] === 'plan' ? 'Planned flow' : e[2] === 'ret' ? 'Return flow' : 'Flow') + '</span>' + close + '</p><h3>' + esc(g ? g[1] : N[e[0]][2] + ' to ' + N[e[1]][2]) + '</h3>';
+      if (g) h += '<p class="tags"><span class="tag ' + (g[0] === 'lock' ? 'live' : 'int') + '">' + (g[0] === 'lock' ? 'A person approves' : 'Automatic check') + '</span></p>';
+      h += '<p>' + esc(e[4]) + '</p><h4>Moves</h4><p class="lnk">' + chip(e[0]) + ' → ' + chip(e[1]) + '</p>';
+    } else { var zz = Z[sel.slice(2)]; h = '<p class="dk"><span>Zone</span>' + close + '</p><h3>' + esc(zz.t) + '</h3><p>' + esc(zz.d) + '</p><h4>Inside</h4><p class="lnk">' + Object.keys(N).filter(function (i) { return N[i][0] === sel.slice(2); }).map(function (i) { return chip(i, N[i][4] === 'plan'); }).join('') + '</p><button type="button" class="golink" data-panel="features" data-at="f-' + ZF[sel.slice(2)] + '">See its features in the list \u2192</button>'; }
+    if (state.fromKit) h += '<button type="button" class="golink" data-kit="1">\u2190 Back to the sales kit</button>';
+    d.innerHTML = h; d.hidden = false; d.scrollTop = 0;
+  }
+  function panelName(id) { var all = PANELS.concat(INTERNAL), i; for (i = 0; i < all.length; i++) if (all[i][0] === id) return all[i][1]; return id; }
+  function select(id, opts) { opts = opts || {}; state.sel = id; state.nod = !!opts.nod; state.fromKit = null; if (!opts.keepHl) state.hl = null; renderDetail(); paint(); $('hint').hidden = !!id || !!state.tour; if (!opts.silent) setHash(); }
+  $('detail').addEventListener('click', function (ev) { var t = ev.target.closest('button'); if (!t) return; if (t.id === 'd-close') select(null); else if (t.dataset.go) { select(t.dataset.go); focus([t.dataset.go].concat(links(0, t.dataset.go).map(function (l) { return l[0]; })).slice(0, 4)); } else if (t.dataset.panel) { openPanel(t.dataset.panel); if (t.dataset.at && document.getElementById(t.dataset.at)) document.getElementById(t.dataset.at).scrollIntoView(); } else if (t.dataset.kit) openKit(state.fromKit); else if (t.classList.contains('frame')) lbOpen(t); });
+  ['lens-status', 'lens-layer', 'lens-gates', 'lens-trace'].forEach(function (id) { $(id).addEventListener('change', paint); });
+  $('lens-reset').addEventListener('click', function () { $('lens-status').value = ''; $('lens-layer').value = ''; $('lens-gates').checked = false; $('lens-trace').checked = true; state.hl = null; select(null); focus('all'); });
+  $('z-in').addEventListener('click', function () { zoomBy(0.8); }); $('z-out').addEventListener('click', function () { zoomBy(1.25); }); $('z-fit').addEventListener('click', function () { focus('all'); });
+
+  /* ================= panels (drill-downs) ================= */
+  var panels = $('panels');
+  function openPanel(id, silent) { var s = document.getElementById(id); if (!s || !s.classList.contains('screen') || (state.anon && s.hasAttribute('data-internal'))) return false;
+    Array.prototype.forEach.call(panels.querySelectorAll('.screen'), function (x) { x.classList.toggle('on', x === s); }); panels.hidden = false; panels.scrollTop = 0; state.panel = id; closeKit(); navMark(); if (!silent) setHash(); return true; }
+  function closePanel(silent) { if (panels.hidden) return; panels.hidden = true; state.panel = null; navMark(); if (!silent) setHash(); }
+  $('back').addEventListener('click', function () { closePanel(); });
+  function navMark() { Array.prototype.forEach.call(document.querySelectorAll('.nav button'), function (b) { b.setAttribute('aria-current', (b.dataset.panel && b.dataset.panel === state.panel) || (b.dataset.tour && state.tour && b.dataset.tour === state.tour.id) ? 'true' : 'false'); }); }
+  function buildNav() {
+    $('nav-tours').innerHTML = Object.keys(TOURS).filter(function (k) { return k !== 'main'; }).map(function (k) { return '<button type="button" class="play" data-tour="' + k + '">' + esc(TOURS[k].name) + '</button>'; }).join('');
+    $('nav-panels').innerHTML = PANELS.map(function (p) { return '<button type="button" data-panel="' + p[0] + '">' + esc(p[1]) + '</button>'; }).join('');
+    $('nav-internal').innerHTML = INTERNAL.map(function (p) { return '<button type="button" data-panel="' + p[0] + '">' + esc(p[1]) + '</button>'; }).join('');
+    Array.prototype.forEach.call(document.querySelectorAll('.side .int'), function (x) { x.hidden = state.anon; });
+  }
+  $('side').addEventListener('click', function (ev) { var b = ev.target.closest('.nav button'); if (!b) return; root.classList.remove('menuopen'); if (b.dataset.panel) { endTour(true); openPanel(b.dataset.panel); } else if (b.dataset.tour) startTour(b.dataset.tour); });
+
+  /* ================= tour ================= */
+  var cap = $('caption');
+  function startTour(id) { closePanel(true); closeKit(); state.tour = { id: id, i: 0 }; showStop(); }
+  function endTour(quiet) { if (!state.tour) return; state.tour = null; cap.hidden = true; root.classList.remove('touring'); $('tourbtn').textContent = 'Start tour'; $('lens-status').value = ''; state.hl = null; navMark(); if (!quiet) { select(null, { silent: true }); focus('all'); } paint(); }
+  function showStop() {
+    var t = TOURS[state.tour.id], i = state.tour.i, s = t.stops[i];
+    if (state.anon && s.kit === undefined && s.p && document.getElementById(s.p).hasAttribute('data-internal')) { stepTour(1); return; }
+    $('cap-k').textContent = (state.tour.id === 'main' ? 'Tour' : T(t.name)) + ' · stop ' + (i + 1) + ' of ' + t.stops.length;
+    $('cap-h').textContent = T(s.h); $('cap-x').textContent = T(s.x); $('cap-n').textContent = T(s.n || '');
+    $('cap-prev').disabled = i === 0; $('cap-next').textContent = i === t.stops.length - 1 ? 'Finish' : 'Next →';
+    $('tourbtn').textContent = 'End tour'; cap.hidden = false; root.classList.add('touring'); $('hint').hidden = true;
+    $('lens-status').value = s.lens || ''; if (s.tr) $('lens-trace').checked = true;
+    if (s.p) { openPanel(s.p, true); } else { closePanel(true); } cap.classList.toggle('slim', !!s.p);
+    if (s.kit) openKit(s.kit); else closeKit();
+    if (!s.p) { var arr = s.hl || (s.f && s.f !== 'all' ? s.f : null), phone = window.innerWidth < 760; state.hl = s.tr ? null : arr || (phone && s.s && N[s.s] ? [s.s] : null); select(phone && !s.tr ? null : s.s || null, { silent: true, keepHl: true, nod: !!s.nod || phone }); $('hint').hidden = true; focus(s.f || 'all'); } navMark();
+  }
+  function stepTour(d) { if (!state.tour) return; var n = TOURS[state.tour.id].stops.length, i = state.tour.i + d; if (i < 0) return; if (i >= n) { closePanel(true); endTour(); return; } state.tour.i = i; showStop(); }
+  $('tourbtn').addEventListener('click', function () { if (state.tour) { closePanel(true); closeKit(); endTour(); } else startTour('main'); });
+  $('cap-prev').addEventListener('click', function () { stepTour(-1); }); $('cap-next').addEventListener('click', function () { stepTour(1); }); $('cap-end').addEventListener('click', function () { closePanel(true); closeKit(); endTour(); });
+  $('presentbtn').addEventListener('click', function () { state.present = !state.present; root.classList.toggle('present', state.present); this.setAttribute('aria-pressed', state.present ? 'true' : 'false'); setTimeout(function () { focus(state.focus || 'all', true); }, 40); if (state.present && !state.tour) startTour('main'); });
+
+  /* ================= sales kit ================= */
+  var kit = $('kit');
+  function openKit(tab) { tab = tab || state.kit || 'pitch'; state.kit = tab; kit.hidden = false; $('kitbtn').setAttribute('aria-expanded', 'true');
+    $('kit-t').innerHTML = Object.keys(KIT).map(function (k) { return '<button type="button" role="tab" data-tab="' + k + '" aria-selected="' + (k === tab) + '">' + KIT[k].name + '</button>'; }).join('');
+    var k = KIT[tab]; $('kit-b').innerHTML = k.html ? T(k.html()) : k.items.map(function (it, i) { return '<div class="kcard"><b>' + esc(it[0]) + '</b><span>' + esc(it[1]) + '</span><button type="button" class="som" data-i="' + i + '">Show on map</button></div>'; }).join(''); }
+  function closeKit() { if (kit.hidden) return; kit.hidden = true; $('kitbtn').setAttribute('aria-expanded', 'false'); }
+  $('kitbtn').addEventListener('click', function () { if (kit.hidden) openKit(); else closeKit(); });
+  $('kit-x').addEventListener('click', closeKit);
+  kit.addEventListener('click', function (ev) { var b = ev.target.closest('button'); if (!b) return; if (b.dataset.tab) openKit(b.dataset.tab); else if (b.classList.contains('som')) { var ids = KIT[state.kit].items[+b.dataset.i][2]; closePanel(true); closeKit(); endTour(true); state.hl = ids; select(ids[0], { keepHl: true }); state.fromKit = state.kit; renderDetail(); focus(ids); } });
+
+  /* ================= prep brief builder ================= */
+  var SRC = [['earlier', 'Earlier meetings', 'The same series, the same people'], ['tasks', 'Action items', 'Their status: overdue, blocked'], ['meeting', 'This meeting', 'The agenda and the organiser’s purpose'], ['docs', 'Documents and email', 'Plus Knowledge Hub decisions'], ['people', 'Who’s attending', 'Each person’s role and history'], ['you', 'You', 'Your role, commitments, what you may see']];
+  var bOn = { earlier: 1 }, bWho = 'pm', bPrev = null;
+  function brief() {
+    var on = bOn, n = SRC.filter(function (s) { return on[s[0]]; }).length, pm = bWho === 'pm', S = [], li = function (t, src) { return '<span>' + t + (src ? ' <span class="src">· ' + src + '</span>' : '') + '</span>'; };
+    if (!n) S.push(['Not enough context yet', ['<span class="gen">There is nothing to draw on for this meeting, so it says so and doesn’t guess.</span>']]);
+    else if (n === 1 && on.earlier) S.push(['Last meeting’s summary', ['<span class="gen">The team discussed the RFI log, the crane rental and site safety.</span>', '<span class="gen">This is where a generic notetaker stops.</span>']]);
+    else {
+      if (on.meeting) S.push(['This meeting', [li('Purpose: decide whether the crane delay moves the module install.', 'calendar invite')]]);
+      if (on.tasks && on.you) S.push(['You owe', [pm ? li('The updated RFI log, due Friday.', on.earlier ? 'last week’s sync, 14:05' : 'task board') : li('Sign-off on the crane rental budget line, due Monday.', 'task board')]]);
+      if (on.tasks) S.push([on.you ? 'Still open with others' : 'Open tasks', (on.you ? [] : [li('RFI log update, due Friday.', 'task board')]).concat([li('Crane rental quote: blocked on the vendor for 6 days.' + (on.people ? ' Its owner, the site superintendent, will be in the room.' : ''), 'task board')])]);
+      if (on.earlier) S.push(['Carried over', [li('Deferred last week: whether to re-sequence the module install.', 'last week’s sync, 31:40')]]);
+      if (on.docs) S.push(['Changed since last week', [li('The fall-protection SOP was revised on Monday.', 'Knowledge Hub'), li('The vendor’s Tuesday email is the latest position on the crane.', on.you ? 'your inbox' : 'email')]]);
+      if (on.people && !on.tasks) S.push(['In the room', [li('Site superintendent and safety lead; you last met both on Thursday.', 'earlier meetings')]]);
+      if (on.meeting || on.tasks) S.push(['Worth asking', on.you ? (pm ? [li('Does the crane delay move the module install date?'), li('Who signs off the revised SOP for this site?')] : [li('What does a one-week crane delay cost us?'), li('Is the vendor’s quote inside the approved budget line?')]) : [li('What is blocking the crane rental quote?')]]);
+      if (on.you && !pm) S.push(['Left out for you', [li('1 item is hidden: an HR matter only HR may see.', 'access rules')]]);
+    }
+    $('brief-dl').innerHTML = S.map(function (s) { return '<div><dt>' + s[0] + '</dt><dd>' + s[1].join('') + '</dd></div>'; }).join('');
+    var now = {}; Array.prototype.forEach.call($('brief-dl').querySelectorAll('dd > span'), function (e) { var k = e.textContent; now[k] = 1; if (bPrev && !bPrev[k]) e.classList.add('new'); }); $('brief-meta').textContent = on.you ? 'Prepared for the ' + (pm ? 'project manager' : 'finance lead') + ' · Thursday, 10:00' : 'The same for everyone invited · Thursday, 10:00';
+    $('brief-count').textContent = 'Built from ' + n + ' of 6 sources' + (on.you ? ', written for one reader' : '');
+    bPrev = now;
+  }
+  function buildBuilder() {
+    $('b-srcs').innerHTML = SRC.map(function (s) { return '<label class="tog' + (bOn[s[0]] ? ' on' : '') + '"><input type="checkbox" id="b-' + s[0] + '" data-s="' + s[0] + '"' + (bOn[s[0]] ? ' checked' : '') + '><b>' + s[1] + '</b><small>' + s[2] + '</small></label>'; }).join('');
+    $('b-srcs').addEventListener('change', function (ev) { var k = ev.target.dataset.s; if (!k) return; bOn[k] = ev.target.checked ? 1 : 0; ev.target.closest('.tog').classList.toggle('on', ev.target.checked); $('b-who').hidden = !bOn.you; brief(); });
+    $('b-who').addEventListener('click', function (ev) { var b = ev.target.closest('button'); if (!b) return; bWho = b.dataset.w; Array.prototype.forEach.call(this.querySelectorAll('button'), function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); }); brief(); });
+    $('b-all').addEventListener('click', function () { SRC.forEach(function (s) { bOn[s[0]] = 1; $('b-' + s[0]).checked = true; $('b-' + s[0]).closest('.tog').classList.add('on'); }); $('b-who').hidden = false; brief(); });
+    $('b-who').hidden = !bOn.you; brief();
+  }
+
+  /* ================= feature list filter ================= */
+  if ($('f-filter')) $('f-filter').addEventListener('click', function (ev) { var b = ev.target.closest('button'); if (!b) return; var f = b.dataset.f;
+    Array.prototype.forEach.call(this.querySelectorAll('button'), function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+    Array.prototype.forEach.call(document.querySelectorAll('.ftab tbody'), function (tb) { var n = 0; Array.prototype.forEach.call(tb.querySelectorAll('tr[data-s]'), function (r) { var on = !f || r.dataset.s === f; r.hidden = !on; if (on) n++; }); tb.hidden = !n; tb.querySelector('.mod span').textContent = n; }); });
+
+  /* ================= anonymise, settings, lightbox, hash, keys ================= */
+  function setTheme(dark, save) { root.setAttribute('data-theme', dark ? 'dark' : 'light'); $('sw-dark').setAttribute('aria-checked', dark ? 'true' : 'false'); if (save) store.set('theme', dark ? 'dark' : 'light'); }
+  var savedTheme = store.get('theme'); setTheme(savedTheme ? savedTheme === 'dark' : root.getAttribute('data-theme') === 'dark', false);
+  function applyAnon() {
+    root.classList.toggle('anon', state.anon);
+    Array.prototype.forEach.call(document.querySelectorAll('.an'), function (e) { if (!e.hasAttribute('data-o')) e.setAttribute('data-o', e.textContent); e.textContent = state.anon ? e.getAttribute('data-a') : e.getAttribute('data-o'); });
+    Array.prototype.forEach.call(document.querySelectorAll('img[data-anon]'), function (img) { if (!img.hasAttribute('data-o')) img.setAttribute('data-o', img.getAttribute('src')); img.setAttribute('src', state.anon ? img.getAttribute('data-anon') : img.getAttribute('data-o')); });
+    $('anon-badge').hidden = !state.anon; $('sw-anon').setAttribute('aria-checked', state.anon ? 'true' : 'false'); $('row-anon').hidden = state.locked; $('row-notes').hidden = state.anon;
+    if (state.panel && document.getElementById(state.panel).hasAttribute('data-internal') && state.anon) closePanel(true);
+    buildNav(); navMark(); renderDetail(); if (!kit.hidden) openKit(state.kit); if (state.tour) showStop();
+  }
+  var panel = $('settings-panel'), gear = $('gear');
+  function togglePanel(open) { panel.hidden = !open; gear.setAttribute('aria-expanded', open ? 'true' : 'false'); }
+  gear.addEventListener('click', function (e) { e.stopPropagation(); togglePanel(panel.hidden); });
+  document.addEventListener('click', function (e) { if (!panel.hidden && !panel.contains(e.target)) togglePanel(false); });
+  $('sw-anon').addEventListener('click', function () { state.anon = !state.anon; store.set('anon', state.anon ? '1' : '0'); applyAnon(); setHash(); });
+  $('sw-notes').addEventListener('click', function () { state.notes = !state.notes; root.classList.toggle('shownotes', state.notes); this.setAttribute('aria-checked', state.notes ? 'true' : 'false'); store.set('notes', state.notes ? '1' : '0'); });
+  $('sw-dark').addEventListener('click', function () { setTheme(root.getAttribute('data-theme') !== 'dark', true); });
+  $('menu').addEventListener('click', function () { root.classList.toggle('menuopen'); });
+  var lb = $('lightbox'), lbImg = $('lb-img'), lbFrom = null;
+  function lbOpen(f) { lbFrom = f; var img = f.querySelector('img'); lbImg.src = state.anon ? f.getAttribute('data-full-anon') : f.getAttribute('data-full'); lbImg.alt = img.alt; $('lb-cap').textContent = img.alt; lb.hidden = false; $('lb-close').focus(); }
+  function lbClose() { lb.hidden = true; lbImg.removeAttribute('src'); if (lbFrom && document.contains(lbFrom)) lbFrom.focus(); }
+  panels.addEventListener('click', function (ev) { var f = ev.target.closest('.frame'); if (f) lbOpen(f); });
+  lb.addEventListener('click', function (e) { if (e.target === lb || e.target === lbImg) lbClose(); }); $('lb-close').addEventListener('click', lbClose);
+  var settingHash = false;
+  function setHash() { var id = state.panel || (state.sel && N[state.sel] ? state.sel : ''), h = (id ? id : '') + (state.anon ? (id ? '-anon' : 'anon') : ''); if ((location.hash || '').replace(/^#/, '') === h) return; if (!h && !location.hash) return; settingHash = true; try { location.hash = h || 'map'; } catch (e) {} setTimeout(function () { settingHash = false; }, 0); }
+  function readHash() { var h = (location.hash || '').replace(/^#/, ''), anon = false; if (h === 'anon') { anon = true; h = ''; } else if (/-anon$/.test(h)) { anon = true; h = h.replace(/-anon$/, ''); } return { anon: anon, id: h }; }
+  function goHash(r) { if (r.id && N[r.id]) { closePanel(true); select(r.id, { silent: true }); focus([r.id].concat(links(0, r.id).map(function (l) { return l[0]; })).slice(0, 4), true); } else if (r.id && r.id !== 'map' && openPanel(r.id, true)) { /* opened */ } else if (r.id === 'map' || !r.id) { closePanel(true); } }
+  window.addEventListener('hashchange', function () { if (settingHash) return; var r = readHash(); if (r.anon && !state.anon) { state.anon = true; state.locked = true; applyAnon(); } goHash(r); });
+  document.addEventListener('keydown', function (e) {
+    if (e.altKey || e.ctrlKey || e.metaKey) return; var k = e.key, ctl = e.target && /^(BUTTON|A|INPUT|SELECT|TEXTAREA|SUMMARY|LABEL)$/.test(e.target.tagName);
+    if (k === 'Escape') { if (!lb.hidden) lbClose(); else if (!panel.hidden) togglePanel(false); else if (!kit.hidden) closeKit(); else if (!panels.hidden) closePanel(); else if (state.sel) select(null); else if (state.tour) endTour(); else if (state.present) $('presentbtn').click(); return; }
+    if (!lb.hidden) return; if ((k === ' ' || k === 'Enter') && ctl) return; if (e.target && e.target.tagName === 'SELECT') return;
+    if (k === 'ArrowRight' || k === 'PageDown' || k === ' ') { if (state.tour) stepTour(1); else startTour('main'); e.preventDefault(); }
+    else if (k === 'ArrowLeft' || k === 'PageUp') { if (state.tour) { stepTour(-1); e.preventDefault(); } }
+  });
+  var rz = null; window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(function () { focus(state.focus || 'all', true); }, 80); });
+
+  /* ================= start ================= */
+  panels.hidden = true;
+  if (window.innerWidth < 760) $('hint').textContent = 'Tap anything \u00b7 pinch to zoom \u00b7 or start the tour';
+  drawMap(); buildBuilder();
+  var st = readHash(); if (st.anon) { state.anon = true; state.locked = true; } else if (store.get('anon') === '1') state.anon = true;
+  root.classList.toggle('shownotes', state.notes); $('sw-notes').setAttribute('aria-checked', state.notes ? 'true' : 'false');
+  setView(fitBox(FULL, 6, insets())); applyAnon(); paint(); goHash(st);
+  setTimeout(function () { if (!state.sel && !state.tour) focus('all', true); }, 60);
+})();
+</script>
+
+</body></html>
