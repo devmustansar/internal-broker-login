@@ -1,6 +1,6 @@
-:HL["/portfolio/_next/static/chunks/3us0rrc8h8cix.css","style"]
+:HL["/portfolio/_next/static/chunks/2gkly8syjgu90.css","style"]
 :HL["https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap","style"]
 :HL["/portfolio/assets/styles.css","style"]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"/_not-found","h":96,"c":"$Q2"}]]
-0:{"b":"UKtb8zjDoeG1yWcOIbu-Q","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"l4WLL7HMZGzDGiRwpA8Xu","t":{"t":{"s":"","h":80,"c":"$Q1"}}}

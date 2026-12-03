@@ -94,10 +94,24 @@ const ICO_S=`<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-w
 const aiTxt=p=>p.aiExt?mk(p,[p.aiExt.useCase,...p.aiExt.caps].join(" ")):"";
 const provLine=p=>p.status==="Pre-build"?"Scoped by CodingCops (pre-build)":p.cc?"Delivered by CodingCops":"External build (non-CC project, kept for reference)";
 const ICO_EXT=`<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3h4v4M13 3 7.5 8.5M12 9.5V13H3V4h3.5"/></svg>`;
-const protoBtn=(p,cls="")=>{if(!p.proto)return "";if(hideName(p))return `<span class="proto off ${cls}" title="Link hidden in client-safe mode">Prototype available</span>`;return `<a class="proto ${cls}" href="${esc(p.proto)}" target="_blank" rel="noopener noreferrer" aria-label="Open the ${esc(ptitle(p))} prototype in a new tab">Prototype available ${ICO_EXT}</a>`;};
 const siteHost=u=>String(u).replace(/^https?:\/\//,"").replace(/^www\./,"").replace(/\/$/,"");
-const siteBtn=(p,cls="")=>{if(!p.site||hideName(p))return "";return `<a class="sitebtn ${cls}" href="${esc(p.site)}" target="_blank" rel="noopener noreferrer" aria-label="Open ${esc(ptitle(p))} marketing website in a new tab">Visit website ${ICO_EXT}</a>`;};
-const roadmapBtn=(p,cls="")=>{if(!p.roadmap||hideName(p))return "";return `<a class="roadmapbtn ${cls}" href="${esc(p.roadmap)}" target="_blank" rel="noopener noreferrer" aria-label="Open the ${esc(ptitle(p))} roadmap in a new tab">Open roadmap ${ICO_EXT}</a>`;};
+const artLinkText=u=>siteHost(u).replace(/\/index\.html$/,"");
+/* Project-artefact pills: fixed display order, one shared renderer for the header action row
+   and the Key Facts list (see actionBar/artFacts below) so a new artefact type is one entry here. */
+const ARTEFACTS=[
+  {key:"deck",label:"Presentation",cls:"deckbtn"},
+  {key:"deck2",label:"Slide deck",cls:"deck2btn"},
+  {key:"proto",label:"Prototype",cls:"proto"},
+  {key:"roadmap",label:"Roadmap",cls:"roadmapbtn"},
+  {key:"site",label:"Website",cls:"sitebtn"},
+];
+const artByKey=k=>ARTEFACTS.find(a=>a.key===k);
+const artLabel=(p,a)=>p[a.key+"Label"]||a.label;
+const artBtn=(p,a,cls="")=>{if(!p[a.key]||hideName(p))return "";const lbl=artLabel(p,a);return `<a class="${a.cls} ${cls}" href="${esc(p[a.key])}" target="_blank" rel="noopener noreferrer" aria-label="Open the ${esc(ptitle(p))} ${lbl.toLowerCase()} in a new tab">${esc(lbl)} ${ICO_EXT}</a>`;};
+const deckBtn=(p,cls="")=>artBtn(p,artByKey("deck"),cls);
+const protoBtn=(p,cls="")=>artBtn(p,artByKey("proto"),cls);
+const roadmapBtn=(p,cls="")=>artBtn(p,artByKey("roadmap"),cls);
+const siteBtn=(p,cls="")=>artBtn(p,artByKey("site"),cls);
 const ICO_DL=`<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2.2v7.4M8.1 9.6 5.3 6.8M8 9.6l2.8-2.8M3 13h10"/></svg>`;
 function dlAvail(p){
   const item=CS&&CS[p.id];if(!item)return null;
@@ -128,6 +142,17 @@ function dlBtn(p,cls=""){
     <a class="dlopt" role="menuitem" href="${csFileUrl(item.files.default)}" download>Without client name</a>
     <a class="dlopt" role="menuitem" href="${csFileUrl(item.files.named)}" download>With client name <span class="sm">Internal only</span></a>
   </div>`:""}</div>`;
+}
+/* Project page action row: Download case study first (own dlAvail rules, unchanged above),
+   then every artefact the project has, in ARTEFACTS order. No disabled placeholders — a
+   missing artefact (or one hidden by client-safe mode) just isn't rendered. */
+function actionBar(p,cls=""){
+  const dl=dlBtn(p,cls),arts=ARTEFACTS.map(a=>artBtn(p,a,cls)).join("");
+  if(!dl&&!arts)return "";
+  return `<div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">${dl}${arts}</div>`;
+}
+function artFacts(p){
+  return ARTEFACTS.map(a=>p[a.key]?`<div><dt>${esc(artLabel(p,a))}</dt><dd>${hideName(p)?'<span class="gap">Link hidden in client-safe mode</span>':`<a href="${esc(p[a.key])}" target="_blank" rel="noopener noreferrer" style="word-break:break-all">${esc(artLinkText(p[a.key]))}</a>`}</dd></div>`:"").join("");
 }
 function dlModalHtml(){
   if(!S.dlModal||!S.dlPending)return "";
@@ -522,7 +547,7 @@ function vProject(id){
   const head=crumbs([["Overview",U("home")],[s.name,U("sector-"+s.slug)],[pshort(p)]])+`
   <section class="phead"><div><div class="kicker">${esc(s.name)} · ${esc(p.sub)}</div><h1>${esc(ptitle(p))}</h1>${sub?`<p class="desc">${esc(sub)}</p>`:""}
     <p class="client">${esc(pclient(p))} · ${provLine(p)}</p>
-    <div class="tags"><span class="tag">${esc(p.useCase)}</span>${aiTag(p)}${stTag(p)}${confTag(p)}${roiTag(p)}${ccPill(p)}</div>${p.proto||(p.site&&!hideName(p))||(p.roadmap&&!hideName(p))||(CS&&CS[p.id])?`<div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">${protoBtn(p,"lg")}${roadmapBtn(p,"lg")}${siteBtn(p,"lg")}${dlBtn(p,"lg")}</div>`:""}</div>
+    <div class="tags"><span class="tag">${esc(p.useCase)}</span>${aiTag(p)}${stTag(p)}${confTag(p)}${roiTag(p)}${ccPill(p)}</div>${actionBar(p,"lg")}</div>
     <div class="oneliner"><p>${T(p,p.oneLiner,"oneLiner")}</p>${cpb(mk(p,p.oneLiner,"oneLiner"))}</div></section>
   <nav class="secnav" aria-label="Sections of this project">${PTABS.map(([k,l])=>`<button type="button" data-act="jump" data-k="${k}" aria-current="${k==="overview"}">${l}</button>`).join("")}</nav>`;
   return head+pOverview(p,H,G)+pStory(p)+pTech(p)+pCampaign(p,H)+pData(p,H)+`
@@ -541,7 +566,7 @@ function pOverview(p,H,G){
       <div><dt>Client</dt><dd>${esc(pclient(p))}</dd></div><div><dt>Client size</dt><dd>${factV(p,p.size)}</dd></div><div><dt>Duration</dt><dd>${factV(p,p.duration)}</dd></div>
       <div><dt>Time to value</dt><dd>${factV(p,p.ttv)}</dd></div><div><dt>Improvement</dt><dd>${H?'<span class="gap">Hidden in client-safe mode</span>':factV(p,p.kpi)}</dd></div>
       <div><dt>Industry</dt><dd>${esc(p.industry)}</dd></div><div><dt>Summary sheet</dt><dd>${esc(p.summ.industry)}</dd></div>
-      <div><dt>Target industry</dt><dd>${esc(p.ind7||NOT7)}</dd></div><div><dt>Delivered by</dt><dd>${esc(p.provider)}</dd></div>${p.site?`<div><dt>Website</dt><dd>${hideName(p)?'<span class="gap">Hidden in client-safe mode</span>':`<a href="${esc(p.site)}" target="_blank" rel="noopener noreferrer">${esc(siteHost(p.site))}</a>`}</dd></div>`:""}${p.proto?`<div><dt>Prototype</dt><dd>${hideName(p)?'<span class="gap">Link hidden in client-safe mode</span>':`<a href="${esc(p.proto)}" target="_blank" rel="noopener noreferrer" style="word-break:break-all">${esc(p.proto.replace(/^https:\/\//,"").replace(/\/index\.html$/,"").replace(/\/$/,""))}</a>`}</dd></div>`:""}${p.roadmap?`<div><dt>Roadmap</dt><dd>${hideName(p)?'<span class="gap">Link hidden in client-safe mode</span>':`<a href="${esc(p.roadmap)}" target="_blank" rel="noopener noreferrer" style="word-break:break-all">${esc(p.roadmap.replace(/^https:\/\//,"").replace(/\/index\.html$/,"").replace(/\/$/,""))}</a>`}</dd></div>`:""}${CS&&CS[p.id]?`<div><dt>Case study</dt><dd>${dlBtn(p,"sm")}</dd></div>`:""}</dl></div></div>
+      <div><dt>Target industry</dt><dd>${esc(p.ind7||NOT7)}</dd></div><div><dt>Delivered by</dt><dd>${esc(p.provider)}</dd></div>${CS&&CS[p.id]?`<div><dt>Case study</dt><dd>${dlBtn(p,"sm")}</dd></div>`:""}${artFacts(p)}</dl></div></div>
   ${G.length?`<div class="sh" style="margin-top:28px"><div><h3>Screenshots</h3><p>${plural(G.length,"image")} from the case study files. Click to enlarge; use the arrow keys in the viewer.</p></div></div>
     <div class="gallery"><button class="gmain" type="button" data-act="lbopen" data-pid="${p.id}" data-i="0" id="gmain" aria-label="Open screenshot viewer"><img id="gmainimg" src="${G[0].src}" alt="${esc(G[0].cap)}"><span class="cap" id="gmaincap">${esc(G[0].cap)}</span></button>
     <div class="gthumbs">${G.map((g,k)=>`<button type="button" data-act="gthumb" data-pid="${p.id}" data-i="${k}" aria-pressed="${k===0}" aria-label="${esc(g.cap)}"><img src="${g.src}" alt="" loading="lazy"></button>`).join("")}</div></div>`:(hideName(p)&&p.images.length?`<div class="hiddenbox" style="margin-top:20px">${plural(p.images.length,"screenshot")} hidden in client-safe mode.</div>`:"")}</section>`;
