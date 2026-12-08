@@ -107,7 +107,15 @@ const ARTEFACTS=[
 ];
 const artByKey=k=>ARTEFACTS.find(a=>a.key===k);
 const artLabel=(p,a)=>p[a.key+"Label"]||a.label;
-const artBtn=(p,a,cls="")=>{if(!p[a.key]||hideName(p))return "";const lbl=artLabel(p,a);return `<a class="${a.cls} ${cls}" href="${esc(p[a.key])}" target="_blank" rel="noopener noreferrer" aria-label="Open the ${esc(ptitle(p))} ${lbl.toLowerCase()} in a new tab">${esc(lbl)} ${ICO_EXT}</a>`;};
+/* p[key+"Dl"]=true forces a real download (download attribute, download icon) instead of the
+   default open-in-a-new-tab link — per-project opt-in, same precedent as the Label override above. */
+const artBtn=(p,a,cls="")=>{
+  if(!p[a.key]||hideName(p))return "";
+  const lbl=artLabel(p,a),dl=!!p[a.key+"Dl"];
+  const attrs=dl?"download":'target="_blank" rel="noopener noreferrer"';
+  const verb=dl?"Download":"Open",prep=dl?"":" in a new tab";
+  return `<a class="${a.cls} ${cls}" href="${esc(p[a.key])}" ${attrs} aria-label="${verb} the ${esc(ptitle(p))} ${lbl.toLowerCase()}${prep}">${esc(lbl)} ${dl?ICO_DL:ICO_EXT}</a>`;
+};
 const deckBtn=(p,cls="")=>artBtn(p,artByKey("deck"),cls);
 const protoBtn=(p,cls="")=>artBtn(p,artByKey("proto"),cls);
 const roadmapBtn=(p,cls="")=>artBtn(p,artByKey("roadmap"),cls);
@@ -152,7 +160,12 @@ function actionBar(p,cls=""){
   return `<div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">${dl}${arts}</div>`;
 }
 function artFacts(p){
-  return ARTEFACTS.map(a=>p[a.key]?`<div><dt>${esc(artLabel(p,a))}</dt><dd>${hideName(p)?'<span class="gap">Link hidden in client-safe mode</span>':`<a href="${esc(p[a.key])}" target="_blank" rel="noopener noreferrer" style="word-break:break-all">${esc(artLinkText(p[a.key]))}</a>`}</dd></div>`:"").join("");
+  return ARTEFACTS.map(a=>{
+    if(!p[a.key])return "";
+    if(hideName(p))return `<div><dt>${esc(artLabel(p,a))}</dt><dd><span class="gap">Link hidden in client-safe mode</span></dd></div>`;
+    const dl=!!p[a.key+"Dl"];
+    return `<div><dt>${esc(artLabel(p,a))}</dt><dd><a href="${esc(p[a.key])}" ${dl?"download":'target="_blank" rel="noopener noreferrer"'} style="word-break:break-all">${esc(artLinkText(p[a.key]))}</a></dd></div>`;
+  }).join("");
 }
 function dlModalHtml(){
   if(!S.dlModal||!S.dlPending)return "";
