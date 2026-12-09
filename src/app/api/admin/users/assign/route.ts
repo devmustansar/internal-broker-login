@@ -8,6 +8,7 @@ import {
 } from "@/lib/api-helpers";
 import { isAdminOrAbove, isSuperAdmin } from "@/lib/auth-policy";
 import { prisma } from "@/lib/prisma";
+import { HOSTED_LOGIN_ADAPTER } from "@/lib/constants";
 
 /** Shared: resolve user + resource and run org-scope checks. */
 async function resolveAndAuthorize(
@@ -21,8 +22,16 @@ async function resolveAndAuthorize(
   if (!resource) return { error: `Resource not found: ${resourceKey}` };
 
   if (!isSuperAdmin(auth!)) {
+    // Hosted apps (portfolio) and resources without an org are global:
+    // only super admins may grant or revoke them.
+    if (webResource?.loginAdapter === HOSTED_LOGIN_ADAPTER) {
+      return { error: "Only super admins can manage access to this resource" };
+    }
     const orgId = (resource as any).organizationId;
-    if (orgId && !(auth!.organizationIds || []).includes(orgId)) {
+    if (!orgId) {
+      return { error: "Only super admins can manage access to resources without an organization" };
+    }
+    if (!(auth!.organizationIds || []).includes(orgId)) {
       return { error: "You can only manage resources from your own organizations" };
     }
   }

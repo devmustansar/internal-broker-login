@@ -44,3 +44,11 @@ export const STR_CRED_SHARED_EMPTY = "No credentials have been shared with you y
 export const STR_CRED_COPIED = "Copied to clipboard!";
 
 export const PORTFOLIO_RESOURCE_KEY = "portfolio";
+
+/**
+ * Login adapter of resources hosted inside the broker itself (e.g. the
+ * portfolio hub). These are visible only to super admins and to users assigned
+ * to them directly — never through org-admin views, and only super admins can
+ * assign them.
+ */
+export const HOSTED_LOGIN_ADAPTER = "internal_static";

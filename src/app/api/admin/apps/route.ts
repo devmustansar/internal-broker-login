@@ -9,6 +9,7 @@ import {
 } from "@/lib/api-helpers";
 import { isAdminOrAbove, isSuperAdmin, getOrgFilter, canManageOrg, isOrgOwner } from "@/lib/auth-policy";
 import { prisma } from "@/lib/prisma";
+import { HOSTED_LOGIN_ADAPTER } from "@/lib/constants";
 
 export async function GET(req: NextRequest) {
   try {
@@ -17,7 +18,11 @@ export async function GET(req: NextRequest) {
     if (!isAdminOrAbove(auth)) return forbidden();
 
     const resources = await prisma.resource.findMany({
-      where: { ...getOrgFilter(auth) },
+      where: {
+        ...getOrgFilter(auth),
+        // Hosted apps (portfolio) are managed by super admins only.
+        ...(!isSuperAdmin(auth) && { loginAdapter: { not: HOSTED_LOGIN_ADAPTER } }),
+      },
       include: { accounts: true, organization: true },
       orderBy: { createdAt: "desc" },
     });

@@ -8,6 +8,7 @@ import {
 } from "@/lib/api-helpers";
 import { isAdminOrAbove, isSuperAdmin } from "@/lib/auth-policy";
 import { prisma } from "@/lib/prisma";
+import { HOSTED_LOGIN_ADAPTER } from "@/lib/constants";
 
 /**
  * GET /api/admin/users/resources?userId=<id>
@@ -71,7 +72,12 @@ export async function GET(req: NextRequest) {
         userId,
         ...(visibleOrgIds && {
           OR: [
-            { resource: { organizationId: { in: visibleOrgIds } } },
+            {
+              resource: {
+                organizationId: { in: visibleOrgIds },
+                loginAdapter: { not: HOSTED_LOGIN_ADAPTER },
+              },
+            },
             { awsResource: { organizationId: { in: visibleOrgIds } } },
           ],
         }),

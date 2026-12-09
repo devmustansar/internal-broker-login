@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { appAccessService } from "@/server/services/app-access.service";
 import { getAuthContext, unauthorized, serverError } from "@/lib/api-helpers";
 import { prisma } from "@/lib/prisma";
+import { HOSTED_LOGIN_ADAPTER } from "@/lib/constants";
 
 async function attachTwoFactorCounts(resources: any[]): Promise<any[]> {
   if (resources.length === 0) return resources;
@@ -80,7 +81,13 @@ export async function GET(req: NextRequest) {
             where: {
               userId: { in: orgUserIds },
               OR: [
-                { resource: { organizationId: { in: enabledOrgIds } } },
+                {
+                  resource: {
+                    organizationId: { in: enabledOrgIds },
+                    // Hosted apps (portfolio) need a direct assignment.
+                    loginAdapter: { not: HOSTED_LOGIN_ADAPTER },
+                  },
+                },
                 { awsResource: { organizationId: { in: enabledOrgIds } } },
               ],
             },
