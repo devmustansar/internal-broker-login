@@ -31,6 +31,10 @@ export async function GET(req: NextRequest) {
     });
     if (!targetUser) return badRequest("User not found");
 
+    // For org admins, only resources belonging to the orgs they manage are
+    // shown — the target user's assignments from other orgs stay hidden.
+    let visibleOrgIds: string[] | null = null;
+
     if (!isSuperAdmin(auth)) {
       // Collect orgs where requester is admin/owner AND allowAdminResourceView is true
       const adminOrgIds = Object.entries(auth.orgRoles || {})
@@ -58,10 +62,20 @@ export async function GET(req: NextRequest) {
       if (!sharedOrg) {
         return forbidden("Target user is not a member of any organization you manage");
       }
+
+      visibleOrgIds = enabledOrgIds;
     }
 
     const accesses = await prisma.userResourceAccess.findMany({
-      where: { userId },
+      where: {
+        userId,
+        ...(visibleOrgIds && {
+          OR: [
+            { resource: { organizationId: { in: visibleOrgIds } } },
+            { awsResource: { organizationId: { in: visibleOrgIds } } },
+          ],
+        }),
+      },
       include: {
         resource: true,
         awsResource: true,

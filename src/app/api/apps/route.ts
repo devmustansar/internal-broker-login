@@ -72,16 +72,32 @@ export async function GET(req: NextRequest) {
           });
           const orgUserIds = [...new Set(orgUserRecords.map(r => r.userId))];
 
+          // Only resources that belong to the orgs this user administers.
+          // Members can also hold assignments from other orgs (or global
+          // resources like the portfolio hub) — those must not leak into the
+          // admin's view.
           const allAccesses = await prisma.userResourceAccess.findMany({
-            where: { userId: { in: orgUserIds } },
+            where: {
+              userId: { in: orgUserIds },
+              OR: [
+                { resource: { organizationId: { in: enabledOrgIds } } },
+                { awsResource: { organizationId: { in: enabledOrgIds } } },
+              ],
+            },
             include: { resource: true, awsResource: true },
           });
 
-          const webMap = new Map<string, (typeof allAccesses)[0]["resource"]>();
-          const awsMap = new Map<string, (typeof allAccesses)[0]["awsResource"]>();
+          const webMap = new Map<string, any>();
+          const awsMap = new Map<string, any>();
           for (const a of allAccesses) {
             if (a.resource?.isActive) webMap.set(a.resource.id, a.resource);
             if (a.awsResource?.isActive) awsMap.set(a.awsResource.id, a.awsResource);
+          }
+
+          // Plus whatever is assigned to the admin directly.
+          for (const r of await getUserResources(auth.userId)) {
+            if ("roleArn" in r && r.roleArn) awsMap.set(r.id, r);
+            else webMap.set(r.id, r);
           }
 
           resources = [...webMap.values(), ...awsMap.values()];
