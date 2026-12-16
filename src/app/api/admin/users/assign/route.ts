@@ -51,6 +51,52 @@ async function resolveAndAuthorize(
   return { user, awsResource, webResource };
 }
 
+/** Mirrors the STS rules: GetFederationToken Name is 2–32 chars of [\w+=,.@-]. */
+const SESSION_NAME_RE = /^[a-zA-Z0-9_+=,.@-]{2,32}$/;
+
+/**
+ * Saves per-user AWS settings. `policyArns` / `sessionName` left undefined are
+ * kept as they are; an empty sessionName clears it. Returns an error message
+ * or null.
+ */
+async function saveAwsSettings(
+  userId: string,
+  awsResource: { id: string; availablePolicyArns: string[] },
+  policyArns: unknown,
+  sessionName: unknown
+): Promise<string | null> {
+  const data: { policyArns?: string[]; sessionName?: string | null } = {};
+
+  if (policyArns !== undefined) {
+    if (!Array.isArray(policyArns) || policyArns.some((a) => typeof a !== "string")) {
+      return "policyArns must be an array of strings";
+    }
+    // Only ARNs the resource offers may be assigned (an empty offer list
+    // means nothing can be assigned, not anything).
+    const available = awsResource.availablePolicyArns || [];
+    const invalid = policyArns.filter((arn: string) => !available.includes(arn));
+    if (invalid.length > 0) {
+      return `Invalid policy ARNs not in available list: ${invalid.join(", ")}`;
+    }
+    data.policyArns = policyArns;
+  }
+
+  if (sessionName !== undefined) {
+    const name = typeof sessionName === "string" ? sessionName.trim() : "";
+    if (name && !SESSION_NAME_RE.test(name)) {
+      return "Session name must be 2–32 characters: letters, digits and + = , . @ _ -";
+    }
+    data.sessionName = name || null;
+  }
+
+  await prisma.userAwsPolicy.upsert({
+    where: { userId_awsResourceId: { userId, awsResourceId: awsResource.id } },
+    update: data,
+    create: { userId, awsResourceId: awsResource.id, policyArns: data.policyArns ?? [], sessionName: data.sessionName ?? null },
+  });
+  return null;
+}
+
 /**
  * POST /api/admin/users/assign
  * Assign a resource to a user, optionally with AWS session policies.
@@ -84,20 +130,11 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Upsert AWS session policies if provided
-    if (awsResource && Array.isArray(policyArns)) {
-      const available = awsResource.availablePolicyArns || [];
-      if (available.length > 0) {
-        const invalid = policyArns.filter((arn: string) => !available.includes(arn));
-        if (invalid.length > 0) {
-          return badRequest(`Invalid policy ARNs not in available list: ${invalid.join(", ")}`);
-        }
-      }
-      await prisma.userAwsPolicy.upsert({
-        where: { userId_awsResourceId: { userId: user!.id, awsResourceId: awsResource.id } },
-        update: { policyArns, ...(sessionName !== undefined ? { sessionName: sessionName || null } : {}) },
-        create: { userId: user!.id, awsResourceId: awsResource.id, policyArns, sessionName: sessionName || null },
-      });
+    // Upsert AWS session policies and/or session name — each is saved on its
+    // own, so a session name given without policies is no longer dropped.
+    if (awsResource && (Array.isArray(policyArns) || sessionName !== undefined)) {
+      const err = await saveAwsSettings(user!.id, awsResource, policyArns, sessionName);
+      if (err) return badRequest(err);
     }
 
     return NextResponse.json({
@@ -123,8 +160,8 @@ export async function PATCH(req: NextRequest) {
 
     const data = await req.json();
     const { email, resourceKey, policyArns, sessionName } = data;
-    if (!email || !resourceKey || !Array.isArray(policyArns)) {
-      return badRequest("Missing required fields (email, resourceKey, policyArns)");
+    if (!email || !resourceKey || (!Array.isArray(policyArns) && sessionName === undefined)) {
+      return badRequest("Missing required fields (email, resourceKey, and policyArns or sessionName)");
     }
 
     const resolved = await resolveAndAuthorize(auth, email, resourceKey);
@@ -133,26 +170,15 @@ export async function PATCH(req: NextRequest) {
 
     if (!awsResource) return badRequest("Policy updates are only applicable to AWS resources");
 
-    const available = awsResource.availablePolicyArns || [];
-    if (available.length > 0) {
-      const invalid = policyArns.filter((arn: string) => !available.includes(arn));
-      if (invalid.length > 0) {
-        return badRequest(`Invalid policy ARNs not in available list: ${invalid.join(", ")}`);
-      }
-    }
-
     const access = await prisma.userResourceAccess.findUnique({
       where: { userId_awsResourceId: { userId: user!.id, awsResourceId: awsResource.id } },
     });
     if (!access) return badRequest(`User does not have access to resource: ${resourceKey}`);
 
-    await prisma.userAwsPolicy.upsert({
-      where: { userId_awsResourceId: { userId: user!.id, awsResourceId: awsResource.id } },
-      update: { policyArns, ...(sessionName !== undefined ? { sessionName: sessionName || null } : {}) },
-      create: { userId: user!.id, awsResourceId: awsResource.id, policyArns, sessionName: sessionName || null },
-    });
+    const err = await saveAwsSettings(user!.id, awsResource, policyArns, sessionName);
+    if (err) return badRequest(err);
 
-    return NextResponse.json({ message: `Updated ${policyArns.length} session policy(ies) for ${email}` });
+    return NextResponse.json({ message: `Updated AWS access settings for ${email}` });
   } catch (err) {
     return serverError(err);
   }

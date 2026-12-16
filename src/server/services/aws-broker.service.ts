@@ -131,14 +131,20 @@ export const awsBrokerService = {
       },
     });
 
-    // If the resource has policies configured, require at least one to be
-    // assigned to the user. Without this gate, missing policy assignments
-    // result in wildcard access (full role permissions / allow-all inline policy).
-    // Super admins bypass this check — they always have full access.
-    const resourceHasPolicies = awsResource.availablePolicyArns.length > 0;
-    const userHasPolicies = userPolicy && userPolicy.policyArns.length > 0;
+    // Every non-super-admin launch must be scoped by at least one assigned
+    // policy — whether or not the resource has policies configured. Without
+    // this, a missing assignment means wildcard access (full role permissions
+    // / allow-all inline policy). Super admins may launch unscoped.
+    // aws_sso is scoped by its permission set instead, so it is exempt.
+    //
+    // Only policies still offered by the resource count: removing a policy
+    // from the resource revokes it for users who were assigned it earlier.
+    const isSuperAdmin = user.role === "super_admin";
+    const offered = new Set(awsResource.availablePolicyArns);
+    const effectivePolicyArns = (userPolicy?.policyArns ?? []).filter((arn) => offered.has(arn));
+    const userHasPolicies = effectivePolicyArns.length > 0;
 
-    if (user.role !== "super_admin" && resourceHasPolicies && !userHasPolicies) {
+    if (!isSuperAdmin && config.stsStrategy !== "aws_sso" && !userHasPolicies) {
       auditLogService.log({
         action: "aws_launch_denied_no_policies",
         internalUserId,
@@ -152,12 +158,13 @@ export const awsBrokerService = {
       );
     }
 
-    if (userPolicy && userPolicy.policyArns.length > 0) {
-      config.policyArns = userPolicy.policyArns;
+    if (userHasPolicies) {
+      config.policyArns = effectivePolicyArns;
       console.log(
-        `[aws-broker] Applying ${userPolicy.policyArns.length} session policies for user ${user.email} on ${resourceKey}`
+        `[aws-broker] Applying ${effectivePolicyArns.length} session policies for user ${user.email} on ${resourceKey}`
       );
     }
+    config.allowUnscoped = isSuperAdmin;
 
     // Apply per-user session name override if configured
     if (userPolicy?.sessionName) {
@@ -328,7 +335,7 @@ export const awsBrokerService = {
       ? sanitizeForSessionName(config.sessionName)
       : sanitizeForSessionName(user.email);
 
-    console.log(`[aws-broker] STS session name: "${sessionName}" (source: ${config.sessionName ? 'resource config' : 'user email'})`);
+    console.log(`[aws-broker] STS session name: "${sessionName}" (source: ${userPolicy?.sessionName ? 'per-user' : config.sessionName ? 'resource config' : 'user email'})`);
 
     let federationResult: AwsFederationResult;
     try {
@@ -477,6 +484,8 @@ export const awsBrokerService = {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function sanitizeForSessionName(email: string): string {
-  return email.replace(/[^a-zA-Z0-9_=,.@-]/g, "-").slice(0, 32);
+/** GetFederationToken Name / RoleSessionName: 2–32 chars of [\w+=,.@-]. */
+function sanitizeForSessionName(raw: string): string {
+  const name = raw.replace(/[^a-zA-Z0-9_+=,.@-]/g, "-").slice(0, 32);
+  return name.length >= 2 ? name : name.padEnd(2, "-");
 }

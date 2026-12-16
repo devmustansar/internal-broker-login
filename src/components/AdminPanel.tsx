@@ -2151,6 +2151,7 @@ function UsersPanel({ onSuccess, onError }: AdminActionProps) {
   // Manage dialog
   const [manageTarget, setManageTarget] = useState<any | null>(null);
   const [editingPolicies, setEditingPolicies] = useState<Record<string, string[]>>({});
+  const [editingSessionNames, setEditingSessionNames] = useState<Record<string, string>>({});
   const [managing, setManaging] = useState<string | null>(null); // resourceKey being acted on
 
   // Search & Pagination
@@ -2220,13 +2221,16 @@ function UsersPanel({ onSuccess, onError }: AdminActionProps) {
   const openManage = (user: any) => {
     // Pre-populate editingPolicies from existing awsPolicies
     const init: Record<string, string[]> = {};
+    const names: Record<string, string> = {};
     (user.awsPolicies || []).forEach((ap: any) => {
       init[ap.awsResource?.resourceKey] = [...ap.policyArns];
+      names[ap.awsResource?.resourceKey] = ap.sessionName || "";
     });
     setEditingPolicies(init);
+    setEditingSessionNames(names);
     setManageTarget(user);
   };
-  const closeManage = () => { setManageTarget(null); setEditingPolicies({}); };
+  const closeManage = () => { setManageTarget(null); setEditingPolicies({}); setEditingSessionNames({}); };
 
   const handleRemoveResource = async (userEmail: string, resourceKey: string) => {
     setManaging(resourceKey);
@@ -2264,13 +2268,13 @@ function UsersPanel({ onSuccess, onError }: AdminActionProps) {
     }
   };
 
-  const handleUpdatePolicies = async (userEmail: string, resourceKey: string, policyArns: string[]) => {
+  const handleUpdatePolicies = async (userEmail: string, resourceKey: string, policyArns: string[] | undefined, sessionName: string) => {
     setManaging(resourceKey);
     try {
       const res = await fetch("/api/admin/users/assign", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: userEmail, resourceKey, policyArns }),
+        body: JSON.stringify({ email: userEmail, resourceKey, ...(policyArns ? { policyArns } : {}), sessionName: sessionName.trim() }),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Failed to update policies");
@@ -2569,13 +2573,13 @@ function UsersPanel({ onSuccess, onError }: AdminActionProps) {
                   value={assignForm.sessionName}
                   onChange={(e) => setAssignForm((p) => ({ ...p, sessionName: e.target.value }))}
                   sx={{ '& .MuiInputBase-input': { fontFamily: 'monospace', fontSize: '0.85rem' } }}
-                  helperText="Max 64 chars. Allowed: a-zA-Z0-9+=,.@_-"
+                  helperText="2–32 chars. Allowed: a-zA-Z0-9+=,.@_-"
                 />
               </Box>
             )}
             {matchedAwsResource && availablePolicies.length === 0 && (
               <Alert severity="warning" variant="outlined" sx={{ borderRadius: 3 }}>
-                This AWS resource has no available policies configured. Edit the resource to add policy ARNs.
+                This AWS resource has no available policies configured, so this user won't be able to launch it. Edit the resource to add policy ARNs.
               </Alert>
             )}
           </Stack>
@@ -2647,18 +2651,31 @@ function UsersPanel({ onSuccess, onError }: AdminActionProps) {
                                 ))}
                               </Stack>
                             )}
-                            <Button size="small" variant="contained" color="warning" disabled={isActing}
-                              startIcon={isActing ? <CircularProgress size={12} /> : <ShieldCheck size={13} />}
-                              onClick={() => handleUpdatePolicies(manageTarget.email, rk, existingPolicies)}
-                              sx={{ mt: 1.5, fontWeight: 800, borderRadius: 2, fontSize: "0.7rem" }}>
-                              {isActing ? "Saving…" : "Save Policies"}
-                            </Button>
                           </Box>
                         )}
                         {awsRes && availForThis.length === 0 && (
-                          <Typography variant="caption" sx={{ color: "text.secondary", fontStyle: "italic", display: "block", mt: 1 }}>
-                            No policies configured for this resource.
+                          <Typography variant="caption" sx={{ color: "warning.main", fontStyle: "italic", display: "block", mt: 1 }}>
+                            No policies configured for this resource — this user can't launch it until policies are added.
                           </Typography>
+                        )}
+                        {awsRes && (
+                          <Box mt={2}>
+                            <Typography variant="caption" sx={{ fontWeight: 800, color: "text.secondary", letterSpacing: "0.08em", display: "block", mb: 1 }}>
+                              SESSION NAME
+                            </Typography>
+                            <TextField fullWidth size="small" variant="outlined"
+                              placeholder={awsRes.sessionName || manageTarget?.email || "session-name"}
+                              value={editingSessionNames[rk] ?? ""}
+                              onChange={(e) => setEditingSessionNames((p) => ({ ...p, [rk]: e.target.value }))}
+                              helperText="2–32 chars: a-zA-Z0-9+=,.@_- · blank uses the resource default or the user's email"
+                              sx={{ '& .MuiInputBase-input': { fontFamily: 'monospace', fontSize: '0.85rem' } }} />
+                            <Button size="small" variant="contained" color="warning" disabled={isActing}
+                              startIcon={isActing ? <CircularProgress size={12} /> : <ShieldCheck size={13} />}
+                              onClick={() => handleUpdatePolicies(manageTarget.email, rk, availForThis.length > 0 ? existingPolicies : undefined, editingSessionNames[rk] ?? "")}
+                              sx={{ mt: 1.5, fontWeight: 800, borderRadius: 2, fontSize: "0.7rem" }}>
+                              {isActing ? "Saving…" : "Save"}
+                            </Button>
+                          </Box>
                         )}
                       </Box>
 

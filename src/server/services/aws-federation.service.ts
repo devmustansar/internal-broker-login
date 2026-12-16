@@ -1,4 +1,5 @@
 import { STSClient, AssumeRoleCommand, GetFederationTokenCommand } from "@aws-sdk/client-sts";
+import { IAMClient, GetPolicyCommand, GetPolicyVersionCommand } from "@aws-sdk/client-iam";
 import type {
   AwsResourceConfig,
   AwsBrokerCredentials,
@@ -786,34 +787,85 @@ const MANAGED_POLICY_INLINE_MAP: Record<string, { actions: string[]; resources: 
 /**
  * Converts a list of managed policy ARNs to a single inline IAM policy JSON.
  * Needed because GetFederationToken's PolicyArns don't restrict console federation.
+ *
+ * ARNs in MANAGED_POLICY_INLINE_MAP use the mapped actions. Any other ARN
+ * (custom policies, AWS policies not in the map) is resolved by reading its
+ * real default policy document from IAM with the broker credentials.
+ *
+ * Fails CLOSED: if a policy cannot be resolved the launch is refused. It must
+ * never fall back to allow-all — that turned e.g. "EC2 + one unmapped policy"
+ * into a full admin session.
  */
-function buildInlinePolicyFromArns(policyArns: string[]): string {
-  const statements: object[] = [];
+async function buildInlinePolicyFromArns(
+  policyArns: string[],
+  brokerCreds: AwsBrokerCredentials
+): Promise<string> {
+  const mappedActions: string[] = [];
+  const extraStatements: object[] = [];
+  let iam: IAMClient | null = null;
 
-  // Collect all action sets from the mapped ARNs
-  const actionSets: string[][] = [];
   for (const arn of policyArns) {
     const mapped = MANAGED_POLICY_INLINE_MAP[arn];
     if (mapped) {
-      actionSets.push(mapped.actions);
-    } else {
-      // Unknown ARN — assume it's a custom policy; log and allow all as fallback
-      console.warn(`[aws-federation] Unknown policy ARN in inline map, defaulting to allow-all: ${arn}`);
-      actionSets.push(["*"]);
+      mappedActions.push(...mapped.actions);
+      continue;
     }
+
+    iam ??= new IAMClient({
+      region: "us-east-1",
+      credentials: {
+        accessKeyId: brokerCreds.accessKeyId,
+        secretAccessKey: brokerCreds.secretAccessKey,
+        ...(brokerCreds.sessionToken ? { sessionToken: brokerCreds.sessionToken } : {}),
+      },
+    });
+    extraStatements.push(...(await fetchPolicyStatements(iam, arn)));
   }
 
-  // Check if any policy is allow-all
-  const isAllowAll = actionSets.some((a) => a.includes("*"));
-  const mergedActions = isAllowAll ? ["*"] : [...new Set(actionSets.flat())];
+  const statements: object[] = [];
+  if (mappedActions.length > 0) {
+    statements.push({
+      Effect: "Allow",
+      Action: mappedActions.includes("*") ? ["*"] : [...new Set(mappedActions)],
+      Resource: "*",
+    });
+  }
+  statements.push(...extraStatements);
 
-  statements.push({
-    Effect: "Allow",
-    Action: mergedActions,
-    Resource: "*",
-  });
+  if (statements.length === 0) {
+    throw new AwsValidationError("Assigned AWS policies produced an empty session policy");
+  }
 
   return JSON.stringify({ Version: "2012-10-17", Statement: statements });
+}
+
+/** Reads the statements of a managed policy's default version from IAM. */
+async function fetchPolicyStatements(iam: IAMClient, policyArn: string): Promise<object[]> {
+  try {
+    const { Policy } = await iam.send(new GetPolicyCommand({ PolicyArn: policyArn }));
+    if (!Policy?.DefaultVersionId) throw new Error("policy has no default version");
+
+    const { PolicyVersion } = await iam.send(
+      new GetPolicyVersionCommand({ PolicyArn: policyArn, VersionId: Policy.DefaultVersionId })
+    );
+    if (!PolicyVersion?.Document) throw new Error("policy version has no document");
+
+    const doc = JSON.parse(decodeURIComponent(PolicyVersion.Document));
+    const statements = Array.isArray(doc.Statement) ? doc.Statement : [doc.Statement];
+    // Sids aren't needed in a session policy and only eat into its size limit.
+    return statements.filter(Boolean).map((st: Record<string, unknown>) => {
+      const rest = { ...st };
+      delete rest.Sid;
+      return rest;
+    });
+  } catch (err) {
+    console.error(`[aws-federation] Could not resolve policy ${policyArn}:`, err);
+    throw new AwsValidationError(
+      `Policy '${policyArn.split("/").pop()}' could not be resolved. ` +
+      `Ask an administrator to check the policy assignment ` +
+      `(the broker IAM user needs iam:GetPolicy and iam:GetPolicyVersion for custom policies).`
+    );
+  }
 }
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -898,7 +950,7 @@ export const awsFederationService = {
     // 3. Obtain temporary credentials from STS
     const tmpCreds =
       config.stsStrategy === "federation_token"
-        ? await getFederationTokenCredentials(brokerCreds, sessionName, durationSeconds, config.policyArns)
+        ? await getFederationTokenCredentials(brokerCreds, sessionName, durationSeconds, config.policyArns, config.allowUnscoped)
         : await assumeRoleCredentials(brokerCreds, config, sessionName, durationSeconds);
 
     // 4. Request SigninToken from AWS federation endpoint
@@ -930,6 +982,11 @@ async function assumeRoleCredentials(
   durationSeconds: number
 ): Promise<AwsTemporaryCredentials> {
   const sts = buildStsClient(brokerCreds, config.region);
+
+  // Without session policies AssumeRole hands out the role's full permissions.
+  if (!(config.policyArns && config.policyArns.length > 0) && !config.allowUnscoped) {
+    throw new AwsValidationError("No session policies assigned — refusing to issue an unscoped session");
+  }
 
   const cmd = new AssumeRoleCommand({
     RoleArn: config.roleArn,
@@ -979,7 +1036,8 @@ async function getFederationTokenCredentials(
   brokerCreds: AwsBrokerCredentials,
   federatedUserName: string,
   durationSeconds: number,
-  policyArns?: string[]
+  policyArns?: string[],
+  allowUnscoped?: boolean
 ): Promise<AwsTemporaryCredentials> {
   // GetFederationToken is a global endpoint — region param is ignored by STS
   const sts = buildStsClient(brokerCreds, "us-east-1");
@@ -1000,14 +1058,19 @@ async function getFederationTokenCredentials(
 
   let inlinePolicy: string;
   if (hasExplicitPolicies) {
-    inlinePolicy = buildInlinePolicyFromArns(policyArns!);
+    inlinePolicy = await buildInlinePolicyFromArns(policyArns!, brokerCreds);
     console.log(
       `[aws-federation] GetFederationToken: scoping session with inline policy derived from ${policyArns!.length} ARN(s):`,
       policyArns
     );
     console.log("[aws-federation] Inline policy JSON:", inlinePolicy);
   } else {
-    // No per-user policies → broker user's full effective permissions
+    // No per-user policies → broker user's full effective permissions.
+    // Only ever allowed when the caller explicitly opted in (super admins);
+    // anyone else without policies must never get an unscoped session.
+    if (!allowUnscoped) {
+      throw new AwsValidationError("No session policies assigned — refusing to issue an unscoped session");
+    }
     inlinePolicy = JSON.stringify({
       Version: "2012-10-17",
       Statement: [{ Effect: "Allow", Action: "*", Resource: "*" }],
