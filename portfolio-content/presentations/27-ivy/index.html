@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IVY · Pre-sales showcase</title>
+<!--
+  One slide per page viewer for the IVY pre-sales showcase deck.
+  Slides are 1920x1080 WebP renders of the original .pptx (LibreOffice -> PDF -> pdftoppm),
+  so they look exactly like the deck without needing PowerPoint. To update: re-render the
+  deck into slides/NN.webp and edit the TITLES list below (one entry per slide, in order).
+  Deep link to a slide with #N (1-based). Keys: arrows / PageUp / PageDown / Space / Home / End,
+  G for the slide grid, F for full screen.
+-->
+<style>
+  :root{--bg:#0b0f1e;--bar:#121833;--line:#262e52;--ink:#e8ebf7;--mute:#9aa3c4;--accent:#5b7bff}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,Helvetica,Arial,sans-serif;overflow:hidden}
+  .app{display:flex;flex-direction:column;height:100%}
+  .stage{flex:1;min-height:0;position:relative;display:flex;align-items:center;justify-content:center;padding:18px 64px}
+  .slide{max-width:100%;max-height:100%;aspect-ratio:16/9;width:auto;height:auto;display:block;border-radius:6px;box-shadow:0 18px 50px rgba(0,0,0,.45);background:#fff;user-select:none;-webkit-user-drag:none}
+  .nav{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:rgba(18,24,51,.85);color:var(--ink);cursor:pointer;display:flex;align-items:center;justify-content:center}
+  .nav:hover:not(:disabled){border-color:var(--accent);color:#fff}
+  .nav:disabled{opacity:.3;cursor:default}
+  .nav svg{width:18px;height:18px}
+  .prev{left:12px}.next{right:12px}
+  .bar{flex:none;display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--bar);border-top:1px solid var(--line)}
+  .ttl{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--mute)}
+  .ttl b{color:var(--ink);font-weight:600}
+  .count{font-variant-numeric:tabular-nums;color:var(--mute);white-space:nowrap}
+  .btn{font:inherit;font-size:13px;color:var(--ink);background:transparent;border:1px solid var(--line);border-radius:8px;padding:6px 11px;cursor:pointer;white-space:nowrap}
+  .btn:hover,.btn[aria-pressed=true]{border-color:var(--accent)}
+  .prog{position:absolute;left:0;right:0;bottom:0;height:3px;background:transparent}
+  .prog i{display:block;height:100%;background:var(--accent);transition:width .2s}
+  .grid{position:absolute;inset:0;overflow:auto;background:var(--bg);padding:20px;display:none;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px;align-content:start}
+  .grid.on{display:grid}
+  .grid button{all:unset;cursor:pointer;display:block;border-radius:6px;outline-offset:3px}
+  .grid img{width:100%;aspect-ratio:16/9;display:block;border-radius:6px;border:2px solid transparent;background:#fff}
+  .grid button[aria-current=true] img{border-color:var(--accent)}
+  .grid button:hover img{border-color:var(--mute)}
+  .grid span{display:block;margin-top:6px;font-size:12px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  @media (max-width:640px){.stage{padding:10px}.nav{display:none}.ttl{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="stage" id="stage">
+    <button class="nav prev" id="prev" type="button" aria-label="Previous slide"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3 5 8l5 5"/></svg></button>
+    <img class="slide" id="slide" alt="">
+    <button class="nav next" id="next" type="button" aria-label="Next slide"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 5 5-5 5"/></svg></button>
+    <div class="grid" id="grid" role="list" aria-label="All slides"></div>
+    <div class="prog"><i id="prog"></i></div>
+  </div>
+  <div class="bar">
+    <div class="ttl" id="ttl" aria-live="polite"></div>
+    <span class="count" id="count"></span>
+    <button class="btn" id="gridbtn" type="button" aria-pressed="false" title="All slides (G)">All slides</button>
+    <button class="btn" id="fsbtn" type="button" title="Full screen (F)">Full screen</button>
+  </div>
+</div>
+<script>
+(function(){
+  var TITLES=[
+    "We built an AI that investigates IT environments",
+    "Ivy is the operational intelligence layer for IT",
+    "IT answers are scattered across a dozen consoles",
+    "Six questions every IT team loses hours to",
+    "“Why can’t this user access Teams?”",
+    "An AI investigator and the platform around it",
+    "Four ways teams put Ivy to work every day",
+    "The scale of what we engineered",
+    "One AI service between app, models and data",
+    "Ten steps from question to streamed answer",
+    "A front desk triages every question first",
+    "Two kinds of knowledge: facts and method",
+    "Why Ivy needs a Deep Agent, not just an agent",
+    "Tools, sub-agents and guard rails",
+    "No customer can ever see another’s data",
+    "Answers IT can act on, with their evidence",
+    "A system of models, not a single model",
+    "The AI stack, layer by layer",
+    "Five things prospects say, and our answers",
+    "From platform to AI investigator in six months",
+    "Backup: one sync engine, built to reach 150 sources"
+  ];
+  var N=TITLES.length,i=0;
+  var src=function(k){return "slides/"+String(k+1).padStart(2,"0")+".webp";};
+  var $=function(id){return document.getElementById(id);};
+  var img=$("slide"),grid=$("grid");
+  grid.innerHTML=TITLES.map(function(t,k){return '<button type="button" role="listitem" data-i="'+k+'"><img loading="lazy" src="'+src(k)+'" alt=""><span>'+(k+1)+'. '+t.replace(/</g,"&lt;")+'</span></button>';}).join("");
+  function show(k,noHash){
+    i=Math.max(0,Math.min(N-1,k));
+    img.src=src(i);img.alt="Slide "+(i+1)+": "+TITLES[i];
+    $("ttl").innerHTML="<b>"+(i+1)+".</b> "+TITLES[i].replace(/</g,"&lt;");
+    $("count").textContent=(i+1)+" / "+N;
+    $("prev").disabled=i===0;$("next").disabled=i===N-1;
+    $("prog").style.width=((i+1)/N*100)+"%";
+    [].forEach.call(grid.children,function(b,j){b.setAttribute("aria-current",j===i);});
+    if(!noHash)history.replaceState(null,"","#"+(i+1));
+    if(i+1<N)new Image().src=src(i+1);
+  }
+  function setGrid(on){grid.classList.toggle("on",on);$("gridbtn").setAttribute("aria-pressed",on);if(on){var c=grid.children[i];c.scrollIntoView({block:"center"});c.focus();}}
+  function fromHash(){var n=parseInt(location.hash.slice(1),10);return isNaN(n)?0:n-1;}
+  $("prev").onclick=function(){show(i-1);};
+  $("next").onclick=function(){show(i+1);};
+  $("gridbtn").onclick=function(){setGrid(!grid.classList.contains("on"));};
+  $("fsbtn").onclick=function(){var d=document;if(d.fullscreenElement)d.exitFullscreen();else if(d.documentElement.requestFullscreen)d.documentElement.requestFullscreen();};
+  grid.onclick=function(e){var b=e.target.closest("button");if(b){show(+b.dataset.i);setGrid(false);}};
+  img.onclick=function(e){var r=img.getBoundingClientRect();show(e.clientX-r.left<r.width/3?i-1:i+1);};
+  document.addEventListener("keydown",function(e){
+    if(e.ctrlKey||e.metaKey||e.altKey)return;
+    var k=e.key,gridOn=grid.classList.contains("on");
+    if(k==="g"||k==="G"){setGrid(!gridOn);e.preventDefault();return;}
+    if(k==="f"||k==="F"){$("fsbtn").click();return;}
+    if(gridOn){if(k==="Escape"){setGrid(false);e.stopPropagation();}return;}
+    if(k==="ArrowRight"||k==="ArrowDown"||k==="PageDown"||k===" "){show(i+1);e.preventDefault();}
+    else if(k==="ArrowLeft"||k==="ArrowUp"||k==="PageUp"){show(i-1);e.preventDefault();}
+    else if(k==="Home"){show(0);e.preventDefault();}
+    else if(k==="End"){show(N-1);e.preventDefault();}
+  });
+  var x0=null;
+  $("stage").addEventListener("touchstart",function(e){x0=e.touches[0].clientX;},{passive:true});
+  $("stage").addEventListener("touchend",function(e){if(x0===null)return;var dx=e.changedTouches[0].clientX-x0;if(Math.abs(dx)>40)show(dx<0?i+1:i-1);x0=null;});
+  window.addEventListener("hashchange",function(){show(fromHash(),true);});
+  show(fromHash(),true);
+})();
+</script>
+</body>
+</html>

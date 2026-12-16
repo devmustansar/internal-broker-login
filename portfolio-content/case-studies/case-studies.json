@@ -497,6 +497,26 @@
         "default": "52-omnicell-ai.pptx",
         "named": "52-omnicell-ai-named.pptx"
       }
+    },
+    {
+      "id": 53,
+      "slug": "53-clickfunnels",
+      "variant": "Confidential",
+      "tier": "B",
+      "files": {
+        "default": "53-clickfunnels.pptx",
+        "named": "53-clickfunnels-named.pptx"
+      }
+    },
+    {
+      "id": 54,
+      "slug": "54-eventbrite",
+      "variant": "Confidential",
+      "tier": "B",
+      "files": {
+        "default": "54-eventbrite.pptx",
+        "named": "54-eventbrite-named.pptx"
+      }
     }
   ]
 }

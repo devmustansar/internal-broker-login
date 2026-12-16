@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Ivy Knowledge Graph &mdash; Schema</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root {
+    --bg: #f7f8fa; --panel: #ffffff; --panel-border: #e1e4ea; --hairline: #e7e9ee;
+    --text: #1b2030; --text-dim: #6b7280; --text-faint: #9aa1b0; --accent: #3861fb;
+    --canvas-dot: #d7dae2;
+    --shadow: 0 8px 28px rgba(20, 24, 38, 0.10), 0 1px 3px rgba(20,24,38,0.06);
+    --mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Helvetica, Arial, sans-serif;
+  }
+  :root[data-theme="dark"] {
+    --bg: #0b0e15; --panel: #12151f; --panel-border: #262b3a; --hairline: #1e222f;
+    --text: #e7e9f1; --text-dim: #9aa1b5; --text-faint: #656c80; --accent: #6d8dff;
+    --canvas-dot: #1b202c;
+    --shadow: 0 10px 34px rgba(0,0,0,0.45), 0 1px 3px rgba(0,0,0,0.4);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0b0e15; --panel: #12151f; --panel-border: #262b3a; --hairline: #1e222f;
+      --text: #e7e9f1; --text-dim: #9aa1b5; --text-faint: #656c80; --accent: #6d8dff;
+      --canvas-dot: #1b202c;
+      --shadow: 0 10px 34px rgba(0,0,0,0.45), 0 1px 3px rgba(0,0,0,0.4);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; overflow: hidden; height: 100%; background: var(--bg); }
+  body { font-family: var(--sans); color: var(--text); }
+  #stage { position: fixed; inset: 0; }
+  canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+  canvas.dragging { cursor: grabbing; }
+  .panel { position: fixed; background: var(--panel); border: 1px solid var(--panel-border); border-radius: 12px; box-shadow: var(--shadow); backdrop-filter: blur(8px); }
+  #topbar { top: 16px; left: 16px; right: 16px; display: flex; align-items: center; gap: 12px; padding: 10px 14px; z-index: 10; }
+  #topbar h1 { font-size: 14px; font-weight: 650; margin: 0; white-space: nowrap; letter-spacing: -0.01em; }
+  #topbar .sub { font-size: 11.5px; color: var(--text-dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #search { flex: 1; max-width: 360px; font: 12.5px var(--sans); color: var(--text); background: var(--bg); border: 1px solid var(--panel-border); border-radius: 8px; padding: 7px 10px; outline: none; }
+  #search:focus { border-color: var(--accent); }
+  #search::placeholder { color: var(--text-faint); }
+  .spacer { flex: 1; }
+  .iconbtn { font: 12px var(--sans); color: var(--text-dim); background: transparent; border: 1px solid var(--panel-border); border-radius: 8px; padding: 6px 10px; cursor: pointer; white-space: nowrap; }
+  .iconbtn:hover { color: var(--text); border-color: var(--text-faint); }
+
+  .chevron-btn { width: 22px; height: 22px; border-radius: 6px; border: none; background: transparent; color: var(--text-faint); cursor: pointer; display: flex; align-items: center; justify-content: center; flex: none; padding: 0; }
+  .chevron-btn:hover { background: var(--hairline); color: var(--text); }
+  .chevron-btn svg { width: 13px; height: 13px; transition: transform 0.15s ease; }
+  .collapsed .chevron-btn.for-collapse svg { transform: rotate(-90deg); }
+
+  #legend { bottom: 16px; left: 16px; width: 220px; max-height: 60vh; z-index: 10; display: flex; flex-direction: column; overflow: hidden; }
+  #legend-header { display: flex; align-items: center; gap: 6px; padding: 12px 10px 12px 14px; flex: none; }
+  #legend-header h2 { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text-faint); margin: 0; font-weight: 650; flex: 1; }
+  #legend-body { overflow-y: auto; padding: 0 12px 12px; flex: 1; min-height: 0; }
+  #legend.collapsed #legend-body { display: none; }
+  #legend.collapsed #legend-header { padding-bottom: 12px; }
+  .legend-row { display: flex; align-items: center; gap: 8px; padding: 4px 4px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+  .legend-row:hover { background: var(--hairline); }
+  .legend-swatch { width: 10px; height: 10px; border-radius: 50%; flex: none; border: 1px solid rgba(0,0,0,0.15); }
+  .legend-label { flex: 1; color: var(--text); font: 11.5px var(--mono); }
+  .legend-count { color: var(--text-faint); font-variant-numeric: tabular-nums; font-size: 11px; }
+
+  #detail { top: 66px; right: 16px; bottom: 16px; width: 340px; z-index: 10; display: none; flex-direction: column; overflow: hidden; }
+  #detail.open { display: flex; }
+  #detail-header { display: flex; align-items: flex-start; gap: 6px; padding: 14px 14px 12px 16px; border-bottom: 1px solid var(--hairline); flex: none; }
+  #detail-header-text { flex: 1; min-width: 0; }
+  #detail-body { padding: 12px 16px 18px; overflow-y: auto; flex: 1; min-height: 0; }
+  #detail.collapsed { bottom: auto; }
+  #detail.collapsed #detail-body { display: none; }
+  #detail.collapsed #detail-header { border-bottom: none; }
+  #detail-label { display: inline-block; font: 700 13px var(--mono); padding: 3px 9px; border-radius: 6px; margin-bottom: 6px; }
+  #detail-sub { font-size: 11.5px; color: var(--text-dim); }
+  .prop-group { margin-bottom: 14px; }
+  .prop-group-title { font-size: 10.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-faint); margin-bottom: 6px; display: flex; align-items: center; gap: 6px; }
+  .prop-group-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+  .prop-row { display: flex; gap: 8px; padding: 4px 0; font-size: 12px; align-items: center; }
+  .prop-k { color: var(--text); font: 11.5px var(--mono); flex: 1; word-break: break-word; }
+  .prop-bar-wrap { width: 54px; height: 5px; border-radius: 3px; background: var(--hairline); overflow: hidden; flex: none; }
+  .prop-bar { height: 100%; border-radius: 3px; }
+  .prop-pct { color: var(--text-faint); font: 10.5px var(--mono); width: 32px; text-align: right; flex: none; }
+  .rel-row { display: flex; align-items: center; gap: 7px; padding: 7px 8px; margin: 3px 0; border-radius: 7px; border: 1px solid var(--hairline); cursor: pointer; font-size: 11.5px; }
+  .rel-row:hover { border-color: var(--accent); background: var(--hairline); }
+  .rel-dir { color: var(--text-faint); font: 10px var(--mono); flex: none; }
+  .rel-type { color: var(--accent); font: 10.5px var(--mono); flex: none; }
+  .rel-target { color: var(--text-dim); font: 11px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+  .rel-count { color: var(--text-faint); font: 10.5px var(--mono); flex: none; }
+
+  #tooltip { position: fixed; pointer-events: none; z-index: 20; background: var(--panel); border: 1px solid var(--panel-border); border-radius: 8px; padding: 7px 10px; font-size: 11.5px; box-shadow: var(--shadow); display: none; max-width: 280px; }
+  #tooltip .tt-label { font: 10px var(--mono); color: var(--text-faint); text-transform: uppercase; letter-spacing: 0.04em; margin-bottom: 2px; }
+  #tooltip .tt-key { font: 12px var(--mono); color: var(--text); }
+  #zoomctl { bottom: 16px; right: 16px; display: flex; flex-direction: column; z-index: 10; overflow: hidden; }
+  #zoomctl button { width: 34px; height: 34px; border: none; background: transparent; color: var(--text-dim); font-size: 16px; cursor: pointer; border-bottom: 1px solid var(--hairline); }
+  #zoomctl button:last-child { border-bottom: none; }
+  #zoomctl button:hover { color: var(--text); background: var(--hairline); }
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-thumb { background: var(--panel-border); border-radius: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+</style>
+
+<div id="stage"><canvas id="cv"></canvas></div>
+
+<div id="topbar" class="panel">
+  <h1>Ivy Knowledge Graph &mdash; Schema</h1>
+  <span class="sub" id="stats">&mdash;</span>
+  <input id="search" type="text" placeholder="Search entity type&hellip;" autocomplete="off" />
+  <span class="spacer"></span>
+  <button class="iconbtn" id="resetview">Reset view</button>
+</div>
+
+<div id="legend" class="panel">
+  <div id="legend-header">
+    <h2>Entity types (<span id="legend-count">0</span>)</h2>
+    <button class="chevron-btn for-collapse" id="legend-toggle" title="Collapse/expand" aria-label="Collapse or expand entity types">
+      <svg viewBox="0 0 16 16" fill="none"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+  <div id="legend-body"></div>
+</div>
+
+<div id="detail" class="panel">
+  <div id="detail-header">
+    <div id="detail-header-text">
+      <div id="detail-label"></div>
+      <div id="detail-sub"></div>
+    </div>
+    <button class="chevron-btn for-collapse" id="detail-collapse" title="Collapse/expand" aria-label="Collapse or expand detail panel">
+      <svg viewBox="0 0 16 16" fill="none"><path d="M4 6l4 4 4-4" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <button class="chevron-btn" id="detail-close" title="Close" aria-label="Close detail panel">
+      <svg viewBox="0 0 16 16" fill="none"><path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+    </button>
+  </div>
+  <div id="detail-body"></div>
+</div>
+
+<div id="tooltip" class="panel"></div>
+
+<div id="zoomctl" class="panel">
+  <button id="zin">+</button>
+  <button id="zout">&minus;</button>
+</div>
+
+<script>
+"use strict";
+
+/* ---------------------------------------------------------------------
+   Schema-level graph: one node per entity TYPE, not per instance. Simple
+   flat-circle rendering (no domain grouping, no arrowheads) -- back to the
+   original look. Live data from Memgraph (current state, incl. Meraki's
+   NetworkManagement additions), one color per label spread across the hue
+   wheel to mimic Memgraph Lab's own palette diversity without needing a
+   fresh Lab export. Layout is computed once via a force simulation run to
+   completion BEFORE the first paint (see settleLayout below), not animated
+   on screen -- nodes are already in place when the page first renders;
+   dragging still works, there's just no visible "spreading out".
+------------------------------------------------------------------------ */
+const RAW = {"nodes":[{"id":0,"label":"Alert","count":1,"properties":[{"key":"merakiTitle","count":1},{"key":"tenantId","count":1},{"key":"sourceNames","count":1},{"key":"uniqueIdentifier","count":1},{"key":"merakiSourceExternalId","count":1},{"key":"merakiSourceNetworkId","count":1},{"key":"merakiSourceOrganizationId","count":1},{"key":"merakiDescription","count":1},{"key":"merakiAlertType","count":1},{"key":"merakiDeviceType","count":1},{"key":"merakiNetworkName","count":1},{"key":"merakiCategoryType","count":1},{"key":"merakiSeverity","count":1},{"key":"merakiStartedAt","count":1}],"color":"#CF3030","colorHover":"#DD6E6E","colorSelected":"#8C2121"},{"id":1,"label":"Application","count":36,"properties":[{"key":"m365EntraWebLogoutUrl","count":2},{"key":"m365EntraWebHomePageUrl","count":10},{"key":"m365EntraOptionalClaims","count":36},{"key":"m365EntraRedirectUris","count":36},{"key":"m365EntraAssignedPolicies","count":36},{"key":"m365EntraWebEnableIdTokenIssuance","count":36},{"key":"m365EntraWebEnableAccessTokenIssuance","count":36},{"key":"m365EntraSourceExternalId","count":36},{"key":"sourceNames","count":36},{"key":"managementDomain","count":36},{"key":"m365EntraSourceCreatedDateTime","count":36},{"key":"item","count":36},{"key":"m365EntraSignInAudience","count":36},{"key":"id","count":36},{"key":"uniqueIdentifier","count":36},{"key":"m365EntraDisplayName","count":36},{"key":"tenantId","count":36},{"key":"m365EntraApplicationId","count":36},{"key":"m365EntraIdentifierUris","count":36},{"key":"m365EntraIsAppProxyEnabled","count":36},{"key":"m365EntraPublisherDomain","count":36}],"color":"#CF4A30","colorHover":"#DD806E","colorSelected":"#8C3221"},{"id":2,"label":"ApplicationManagement","count":4,"properties":[{"key":"tenantSourceId","count":4},{"key":"tenantId","count":4}],"color":"#CF6430","colorHover":"#DD926E","colorSelected":"#8C4421"},{"id":3,"label":"AuthenticationMethod","count":24,"properties":[{"key":"m365EntraSmsSignInState","count":2},{"key":"m365EntraPhoneNumber","count":2},{"key":"m365EntraMethodType","count":24},{"key":"uniqueIdentifier","count":24},{"key":"id","count":24},{"key":"m365EntraPhoneType","count":2},{"key":"item","count":24},{"key":"m365EntraSourceCreatedDateTime","count":8},{"key":"managementDomain","count":24},{"key":"sourceNames","count":24},{"key":"m365EntraSourceExternalId","count":24},{"key":"tenantId","count":24}],"color":"#CF7D30","colorHover":"#DDA46E","colorSelected":"#8C5521"},{"id":4,"label":"Case","count":6,"properties":[{"key":"sophosStatus","count":6},{"key":"sophosSourceInitialDetectionId","count":6},{"key":"sophosInitialDetectionType","count":6},{"key":"sophosInitialSensorType","count":6},{"key":"sophosInitialDetectionSeverity","count":6},{"key":"tenantId","count":6},{"key":"sophosCaseName","count":6},{"key":"sourceNames","count":6},{"key":"sophosSourceInitialDetectionAt","count":6},{"key":"sophosSourceCreatedByName","count":6},{"key":"uniqueIdentifier","count":6},{"key":"sophosSourceExternalTenantId","count":6},{"key":"sophosSeverity","count":6},{"key":"sophosManagedBy","count":6},{"key":"sophosInitialSensorSource","count":6},{"key":"sophosAssigneeName","count":6},{"key":"sophosSourceExternalId","count":6},{"key":"sophosSourceCreatedAt","count":6},{"key":"sophosSourceUpdatedAt","count":6},{"key":"sophosDetectionCount","count":6},{"key":"sophosCaseType","count":6},{"key":"sophosInitialDetectionRule","count":6}],"color":"#CF9730","colorHover":"#DDB66E","colorSelected":"#8C6721"},{"id":5,"label":"Credential","count":18,"properties":[{"key":"m365EntraStartDateTime","count":18},{"key":"m365EntraUsage","count":18},{"key":"m365EntraKeyId","count":18},{"key":"m365EntraType","count":18},{"key":"m365EntraEndDateTime","count":18},{"key":"m365EntraDisplayName","count":18},{"key":"uniqueIdentifier","count":18},{"key":"id","count":18},{"key":"item","count":18},{"key":"managementDomain","count":18},{"key":"sourceNames","count":18},{"key":"tenantId","count":18}],"color":"#CFB130","colorHover":"#DDC86E","colorSelected":"#8C7821"},{"id":6,"label":"Department","count":4,"properties":[{"key":"m365EntraName","count":4},{"key":"uniqueIdentifier","count":4},{"key":"id","count":4},{"key":"item","count":4},{"key":"managementDomain","count":4},{"key":"sourceNames","count":4},{"key":"tenantId","count":4}],"color":"#CFCA30","colorHover":"#DDDA6E","colorSelected":"#8C8A21"},{"id":7,"label":"Detection","count":177,"properties":[{"key":"sophosSourceOccurredAt","count":177},{"key":"sophosSensorSource","count":177},{"key":"sophosRuleDescription","count":140},{"key":"tenantId","count":177},{"key":"sophosSourceSensorId","count":177},{"key":"sophosSensorVersion","count":177},{"key":"sophosIsSuppressed","count":177},{"key":"sourceNames","count":177},{"key":"sophosSensorType","count":177},{"key":"sophosDetectionType","count":177},{"key":"sophosSignificanceId","count":177},{"key":"uniqueIdentifier","count":177},{"key":"sophosDetectionAttack","count":177},{"key":"sophosSourceExternalId","count":177},{"key":"sophosSourceSensorGeneratedAt","count":177},{"key":"sophosRawData","count":177},{"key":"sophosSeverity","count":177},{"key":"sophosDetectionCreatedReasonId","count":177},{"key":"sophosAttackType","count":177},{"key":"sophosDetectionRule","count":177},{"key":"sophosDetectionSchema","count":174}],"color":"#B9CF30","colorHover":"#CEDD6E","colorSelected":"#7E8C21"},{"id":8,"label":"Device","count":693,"properties":[{"key":"merakiAverageMos","count":1},{"key":"merakiAverageLossPercent","count":1},{"key":"merakiSourceSsidName","count":86},{"key":"sophosAgentMode","count":473},{"key":"merakiOperatingSystem","count":83},{"key":"merakiUsageSentKb","count":189},{"key":"merakiSecondaryDns","count":12},{"key":"merakiSwitchport","count":100},{"key":"m365EntraSystemLabels","count":10},{"key":"merakiSourceDeviceSerial","count":191},{"key":"merakiSourceOrganizationId","count":203},{"key":"merakiWanUplinksHealthyCount","count":2},{"key":"sophosLockdownStatus","count":480},{"key":"merakiThirdPartyPeersUnreachableCount","count":2},{"key":"merakiWanUplinksFailedCount","count":2},{"key":"merakiRecentDeviceMac","count":189},{"key":"merakiConnectionType","count":189},{"key":"sophosDeviceKind","count":480},{"key":"merakiRecentDeviceConnection","count":189},{"key":"merakiStatus","count":203},{"key":"m365EntraEnrollmentType","count":8},{"key":"merakiModel","count":23},{"key":"sophosSerialNumber","count":311},{"key":"merakiLanIp","count":13},{"key":"merakiLastSeen","count":189},{"key":"merakiRecentDeviceName","count":189},{"key":"merakiIpAddress","count":189},{"key":"merakiFailoverRisk","count":2},{"key":"merakiSourceExternalId","count":189},{"key":"sophosSourceExternalIds","count":480},{"key":"sophosSourceLastAgentUpdateAt","count":387},{"key":"merakiProductType","count":14},{"key":"merakiIpv6Local","count":142},{"key":"id","count":693},{"key":"sophosIpv6Addresses","count":367},{"key":"merakiLldp","count":45},{"key":"sophosSourceLastOsUpdateAt","count":319},{"key":"sophosDeviceType","count":480},{"key":"m365EntraIsCompliant","count":8},{"key":"merakiEndOfSaleAt","count":7},{"key":"merakiWirelessCapabilities","count":189},{"key":"merakiVlan","count":185},{"key":"merakiIsUsingCellularFailover","count":1},{"key":"sophosIsTamperProtectionEnabled","count":480},{"key":"item","count":693},{"key":"managementDomain","count":693},{"key":"sophosIsOnline","count":480},{"key":"m365EntraApproximateLastSignInDateTime","count":10},{"key":"merakiDescription","count":183},{"key":"sophosOverallHealth","count":480},{"key":"merakiCountryCode","count":14},{"key":"merakiUplinkStatus","count":2},{"key":"merakiDevicePolicy","count":75},{"key":"merakiMerakiPeersReachableCount","count":2},{"key":"merakiUsageTotalKb","count":189},{"key":"merakiRecentDeviceSerial","count":189},{"key":"merakiEndOfSupportAt","count":7},{"key":"merakiVpnPeersCount","count":2},{"key":"merakiManufacturer","count":159},{"key":"merakiFirstSeen","count":189},{"key":"sophosSourceExternalTenantId","count":480},{"key":"merakiDeviceStatus","count":2},{"key":"sophosThreatStatus","count":480},{"key":"tenantId","count":693},{"key":"m365EntraRegistrationDateTime","count":10},{"key":"merakiDeviceTypePrediction","count":3},{"key":"merakiWanAvailabilityRatio","count":2},{"key":"sourceNames","count":693},{"key":"merakiUsageReceivedKb","count":189},{"key":"sophosIsolationStatus","count":480},{"key":"merakiLocationReference","count":13},{"key":"sophosServicesStatus","count":480},{"key":"uniqueIdentifier","count":693},{"key":"sophosAssignedUserNames","count":480},{"key":"merakiPublicIp","count":14},{"key":"sophosAssignedUserViaLogin","count":471},{"key":"m365EntraAccountEnabled","count":10},{"key":"sophosSourceLastSeenAts","count":480},{"key":"m365EntraDisplayName","count":10},{"key":"m365EntraSourceExternalId","count":10},{"key":"m365EntraDeviceId","count":10},{"key":"merakiMerakiPeersCount","count":2},{"key":"m365EntraDeviceOwnership","count":8},{"key":"m365EntraIsRooted","count":8},{"key":"merakiThirdPartyPeersReachableCount","count":2},{"key":"sophosMacAddressList","count":474},{"key":"m365EntraManagementType","count":8},{"key":"m365EntraManufacturer","count":8},{"key":"sophosUserId","count":471},{"key":"merakiWanUplinksTotalCount","count":2},{"key":"m365EntraMdmAppId","count":8},{"key":"m365EntraOperatingSystemVersion","count":10},{"key":"m365EntraProfileType","count":10},{"key":"m365EntraTrustType","count":10},{"key":"m365EntraOperatingSystem","count":10},{"key":"m365EntraDeviceKind","count":10},{"key":"m365EntraModel","count":8},{"key":"merakiIsHighAvailabilityEnabled","count":2},{"key":"sophosIpv4Addresses","count":473},{"key":"merakiVpnMode","count":2},{"key":"merakiLatitude","count":14},{"key":"merakiIsSmInstalled","count":189},{"key":"merakiLongitude","count":14},{"key":"merakiFirmwareVersion","count":14},{"key":"merakiDeviceKind","count":203},{"key":"merakiGateway","count":13},{"key":"merakiEndOfLifeStatus","count":7},{"key":"merakiIpAssignmentMode","count":13},{"key":"merakiLastReportedAt","count":14},{"key":"merakiClaimedAt","count":14},{"key":"merakiMacAddress","count":203},{"key":"merakiPrimaryDns","count":13},{"key":"merakiName","count":14},{"key":"merakiSerialNumber","count":14},{"key":"sophosHostNames","count":480},{"key":"merakiOrderNumber","count":13},{"key":"merakiInventoryDetails","count":14},{"key":"merakiExportedSubnetsCount","count":2},{"key":"merakiHighAvailabilityRole","count":2},{"key":"merakiAverageJitterMs","count":1},{"key":"merakiMerakiPeersUnreachableCount","count":2},{"key":"merakiConnectivityScore","count":2},{"key":"m365EntraIsManaged","count":8},{"key":"merakiPeerReachabilityRatio","count":2},{"key":"merakiThirdPartyPeersCount","count":2},{"key":"merakiUplinkInterface","count":2},{"key":"merakiSourceNetworkId","count":203},{"key":"merakiVpnHealthScore","count":2},{"key":"merakiAverageLatencyMs","count":1}],"color":"#A0CF30","colorHover":"#BCDD6E","colorSelected":"#6C8C21"},{"id":9,"label":"DeviceManagement","count":4,"properties":[{"key":"tenantSourceId","count":4},{"key":"tenantId","count":4}],"color":"#86CF30","colorHover":"#AADD6E","colorSelected":"#5B8C21"},{"id":10,"label":"Domain","count":4,"properties":[{"key":"m365EntraSupportedServices","count":4},{"key":"tenantId","count":4},{"key":"m365EntraSourceExternalId","count":4},{"key":"sourceNames","count":4},{"key":"item","count":4},{"key":"m365EntraPasswordValidityPeriodInDays","count":4},{"key":"id","count":4},{"key":"m365EntraIsDefault","count":4},{"key":"uniqueIdentifier","count":4},{"key":"managementDomain","count":4},{"key":"m365EntraAuthenticationType","count":4},{"key":"m365EntraIsRoot","count":4},{"key":"m365EntraPasswordNotificationWindowInDays","count":4},{"key":"m365EntraIsVerified","count":4},{"key":"m365EntraIsAdminManaged","count":4},{"key":"m365EntraIsInitial","count":4}],"color":"#6CCF30","colorHover":"#98DD6E","colorSelected":"#4A8C21"},{"id":11,"label":"Encryption","count":474,"properties":[{"key":"sophosEncryptionStatus","count":474},{"key":"sophosSourceExternalId","count":474},{"key":"uniqueIdentifier","count":474},{"key":"sourceNames","count":474},{"key":"tenantId","count":474}],"color":"#53CF30","colorHover":"#86DD6E","colorSelected":"#388C21"},{"id":12,"label":"EntityManagement","count":4,"properties":[{"key":"entityDefinitions","count":4},{"key":"tenantSourceId","count":4},{"key":"graphConventions","count":4},{"key":"tenantId","count":4}],"color":"#39CF30","colorHover":"#74DD6E","colorSelected":"#278C21"},{"id":13,"label":"Event","count":283,"properties":[{"key":"sophosSourceIp","count":103},{"key":"sophosEventSource","count":106},{"key":"sophosEventOrigin","count":106},{"key":"tenantId","count":283},{"key":"sourceNames","count":283},{"key":"sophosSourceDetectionName","count":177},{"key":"sophosEventName","count":283},{"key":"uniqueIdentifier","count":283},{"key":"sophosSignalType","count":283},{"key":"sophosDeviceId","count":106},{"key":"sophosSourceUserId","count":98},{"key":"sophosEventType","count":283},{"key":"sophosLocation","count":106},{"key":"sophosEventGroup","count":106},{"key":"sophosOccurredAt","count":283},{"key":"sophosSeverity","count":283},{"key":"sophosDeviceType","count":106},{"key":"sophosSourceCustomerId","count":106},{"key":"sophosSourceExternalId","count":283},{"key":"sophosSourceCreatedAt","count":283}],"color":"#30CF42","colorHover":"#6EDD7A","colorSelected":"#218C2D"},{"id":14,"label":"EventManagement","count":4,"properties":[{"key":"tenantSourceId","count":4},{"key":"tenantId","count":4}],"color":"#30CF5B","colorHover":"#6EDD8C","colorSelected":"#218C3E"},{"id":15,"label":"Group","count":32,"properties":[{"key":"m365EntraIsAssignableToRole","count":4},{"key":"m365EntraDescription","count":24},{"key":"m365EntraSecurityEnabled","count":32},{"key":"m365EntraSourceExternalId","count":32},{"key":"sourceNames","count":32},{"key":"m365EntraVisibility","count":22},{"key":"managementDomain","count":32},{"key":"m365EntraSourceCreatedDateTime","count":32},{"key":"tenantId","count":32},{"key":"m365EntraEmailEnabled","count":32},{"key":"m365EntraGroupEmail","count":18},{"key":"item","count":32},{"key":"id","count":32},{"key":"uniqueIdentifier","count":32},{"key":"m365EntraRenewedDateTime","count":32},{"key":"m365EntraDisplayName","count":32},{"key":"m365EntraEmailNickname","count":32},{"key":"m365EntraGroupTypes","count":32},{"key":"m365EntraMembersCount","count":32}],"color":"#30CF75","colorHover":"#6EDD9E","colorSelected":"#218C4F"},{"id":16,"label":"IdentityManagement","count":4,"properties":[{"key":"tenantSourceId","count":4},{"key":"tenantId","count":4}],"color":"#30CF8E","colorHover":"#6EDDB0","colorSelected":"#218C61"},{"id":17,"label":"License","count":18,"properties":[{"key":"sophosSourceUsageCurrentCount","count":8},{"key":"sophosSourceStartDate","count":8},{"key":"sophosProductCode","count":8},{"key":"merakiLicenseKind","count":4},{"key":"merakiLicensedDeviceCount","count":4},{"key":"m365EntraAccountId","count":6},{"key":"m365EntraSourceExternalId","count":6},{"key":"merakiSourceOrganizationId","count":4},{"key":"sophosSourceUsageCurrent","count":8},{"key":"sophosProductGenericCode","count":6},{"key":"m365EntraCapabilityStatus","count":6},{"key":"uniqueIdentifier","count":18},{"key":"id","count":18},{"key":"item","count":18},{"key":"m365EntraSubscriptionIds","count":6},{"key":"managementDomain","count":18},{"key":"sourceNames","count":18},{"key":"tenantId","count":18},{"key":"m365EntraAppliesTo","count":6},{"key":"merakiDeviceModel","count":4},{"key":"m365EntraConsumedUnits","count":6},{"key":"sophosSourceExternalId","count":8},{"key":"sophosSourceExternalTenantId","count":8},{"key":"m365EntraPrepaidLockedOut","count":6},{"key":"m365EntraPrepaidSuspended","count":6},{"key":"sophosProductName","count":8},{"key":"m365EntraPrepaidWarning","count":6},{"key":"m365EntraSkuPartNumber","count":6},{"key":"m365EntraPrepaidEnabled","count":6},{"key":"m365EntraSkuId","count":6},{"key":"sophosLicenseType","count":8},{"key":"sophosIsPerpetual","count":8},{"key":"sophosIsUnlimited","count":8},{"key":"m365EntraAccountName","count":6},{"key":"sophosLicenseIdentifier","count":8}],"color":"#30CFA8","colorHover":"#6EDDC2","colorSelected":"#218C72"},{"id":18,"label":"LicenseManagement","count":4,"properties":[{"key":"tenantSourceId","count":4},{"key":"tenantId","count":4}],"color":"#30CFC2","colorHover":"#6EDDD4","colorSelected":"#218C84"},{"id":19,"label":"Location","count":7,"properties":[{"key":"merakiLocationSource","count":1},{"key":"merakiLongitude","count":1},{"key":"tenantId","count":7},{"key":"m365EntraState","count":4},{"key":"sourceNames","count":7},{"key":"m365EntraPostalCode","count":4},{"key":"managementDomain","count":7},{"key":"m365EntraCountry","count":2},{"key":"item","count":7},{"key":"m365EntraOfficeLocation","count":4},{"key":"id","count":7},{"key":"uniqueIdentifier","count":7},{"key":"m365EntraCity","count":4},{"key":"merakiAddress","count":1},{"key":"merakiLatitude","count":1}],"color":"#30C2CF","colorHover":"#6ED4DD","colorSelected":"#21848C"},{"id":20,"label":"Network","count":2,"properties":[{"key":"merakiVlanSsidsCount","count":1},{"key":"merakiTimeZone","count":2},{"key":"merakiSourceOrganizationId","count":2},{"key":"merakiProductTypes","count":2},{"key":"merakiIsVirtualNetwork","count":2},{"key":"merakiSsidsCount","count":1},{"key":"merakiRepeaterAccessPointsCount","count":1},{"key":"tenantId","count":2},{"key":"merakiAllowedUrlPatterns","count":1},{"key":"merakiWanTunnelsUpCount","count":2},{"key":"merakiConnectedClientsCount","count":2},{"key":"sourceNames","count":2},{"key":"merakiFirmwareUpgradeAvailable","count":1},{"key":"uniqueIdentifier","count":2},{"key":"merakiName","count":2},{"key":"merakiWanTunnelsDownCount","count":2},{"key":"merakiTrafficLast7DaysGb","count":2},{"key":"merakiSourceExternalId","count":2},{"key":"merakiActiveSsidsCount","count":1},{"key":"merakiDashboardUrl","count":2},{"key":"merakiFirmwareProducts","count":1},{"key":"merakiGuestSsidsCount","count":1},{"key":"merakiVpnMode","count":2},{"key":"merakiIsContentFilteringEnabled","count":2},{"key":"merakiHiddenSsidsCount","count":1}],"color":"#30A8CF","colorHover":"#6EC2DD","colorSelected":"#21728C"},{"id":21,"label":"NetworkInterface","count":315,"properties":[{"key":"merakiIpAssignedBy","count":3},{"key":"merakiIp","count":3},{"key":"merakiInterface","count":3},{"key":"merakiPublicIp","count":3},{"key":"merakiIpAssignmentMode","count":2},{"key":"merakiGateway","count":3},{"key":"merakiName","count":7},{"key":"merakiLinkLayerDiscoveryProtocolSystemName","count":32},{"key":"merakiPortSpeed","count":39},{"key":"merakiLinkLayerDiscoveryProtocolManagementAddress","count":29},{"key":"merakiIsPoeEnabled","count":260},{"key":"merakiIsDaiTrusted","count":260},{"key":"merakiIsRstpEnabled","count":260},{"key":"sourceNames","count":315},{"key":"merakiIsPoeAllocated","count":208},{"key":"uniqueIdentifier","count":315},{"key":"merakiSecondaryDns","count":3},{"key":"merakiSwitchPortStatus","count":208},{"key":"merakiAccessPolicyPortType","count":260},{"key":"merakiStpGuardMode","count":260},{"key":"merakiInterfaceKinds","count":315},{"key":"merakiVlanId","count":260},{"key":"merakiLinkLayerDiscoveryProtocolChassisId","count":42},{"key":"merakiPortDuplex","count":39},{"key":"merakiStatus","count":3},{"key":"merakiIsEnabled","count":260},{"key":"merakiPortClientCount","count":208},{"key":"merakiPrimaryDns","count":3},{"key":"merakiPortErrors","count":169},{"key":"merakiSecurePortAuthenticationStatus","count":208},{"key":"merakiVoiceVlanId","count":190},{"key":"merakiSourcePortId","count":312},{"key":"merakiLinkNegotiation","count":260},{"key":"merakiIsUplink","count":208},{"key":"merakiTrafficTotalKbps","count":208},{"key":"tenantId","count":315},{"key":"merakiAllowedVlans","count":260},{"key":"merakiUdldMode","count":260},{"key":"merakiType","count":260},{"key":"merakiIsIsolationEnabled","count":260},{"key":"merakiLinkLayerDiscoveryProtocolPortId","count":42},{"key":"merakiPortSpanningTreeStatuses","count":39}],"color":"#308ECF","colorHover":"#6EB0DD","colorSelected":"#21618C"},{"id":22,"label":"NetworkManagement","count":4,"properties":[{"key":"tenantSourceId","count":4},{"key":"tenantId","count":4}],"color":"#3075CF","colorHover":"#6E9EDD","colorSelected":"#214F8C"},{"id":23,"label":"Organization","count":3,"properties":[{"key":"merakiLicenseStatus","count":1},{"key":"m365EntraPreferredLanguage","count":2},{"key":"merakiSourceExternalId","count":1},{"key":"m365EntraDisplayName","count":2},{"key":"merakiDevicesTotalCount","count":1},{"key":"uniqueIdentifier","count":3},{"key":"id","count":3},{"key":"m365EntraTenantType","count":2},{"key":"tenantId","count":3},{"key":"merakiOrganizationDashboardUrl","count":1},{"key":"m365EntraTechnicalNotificationMails","count":2},{"key":"managementDomain","count":3},{"key":"sourceNames","count":3},{"key":"m365EntraSourceExternalId","count":2},{"key":"merakiLicensingModel","count":1},{"key":"merakiDevicesDormantCount","count":1},{"key":"item","count":3},{"key":"merakiCloudRegion","count":1},{"key":"merakiCustomerNumber","count":1},{"key":"merakiUplinksDegradedCount","count":1},{"key":"merakiDevicesAlertingCount","count":1},{"key":"m365EntraSourceCreatedDateTime","count":2},{"key":"merakiDevicesOfflineCount","count":1},{"key":"merakiUplinksUpCount","count":1},{"key":"merakiDevicesOnlineCount","count":1},{"key":"merakiIsApiEnabled","count":1},{"key":"m365EntraCountryLetterCode","count":2},{"key":"merakiSourceOrganizationId","count":1},{"key":"merakiName","count":1},{"key":"merakiUplinksDownCount","count":1}],"color":"#305BCF","colorHover":"#6E8CDD","colorSelected":"#213E8C"},{"id":24,"label":"Permission","count":3379,"properties":[{"key":"m365EntraSourceExternalId","count":2145},{"key":"m365EntraDisplayName","count":2145},{"key":"tenantId","count":3379},{"key":"sourceNames","count":3379},{"key":"m365EntraAdminConsentDisplayName","count":2586},{"key":"managementDomain","count":3379},{"key":"m365EntraDescription","count":2145},{"key":"m365EntraIsEnabled","count":3379},{"key":"item","count":3379},{"key":"m365EntraAllowedMemberTypes","count":2145},{"key":"id","count":3379},{"key":"m365EntraScopeId","count":2586},{"key":"m365EntraType","count":2586},{"key":"uniqueIdentifier","count":3379},{"key":"m365EntraPermissionTypes","count":3379},{"key":"m365EntraValue","count":3369},{"key":"m365EntraAdminConsentDescription","count":2586}],"color":"#3042CF","colorHover":"#6E7ADD","colorSelected":"#212D8C"},{"id":25,"label":"Policy","count":32,"properties":[{"key":"merakiSourceCidr","count":2},{"key":"merakiRuleIndex","count":2},{"key":"merakiPolicy","count":2},{"key":"merakiSourceOrganizationId","count":2},{"key":"sophosAppliesToUserIds","count":2},{"key":"sophosPriority","count":22},{"key":"sophosPolicyType","count":22},{"key":"sophosPolicyName","count":22},{"key":"sophosIsLockedByManagingAccount","count":22},{"key":"sophosSourceUpdatedAt","count":22},{"key":"merakiIsSyslogEnabled","count":2},{"key":"sophosSourceCreatedAt","count":22},{"key":"sophosSourceExternalTenantId","count":22},{"key":"m365EntraSourceLastModifiedDateTime","count":2},{"key":"m365EntraRegistrationEnforcement","count":2},{"key":"merakiDestinationPort","count":2},{"key":"m365EntraPolicyVersion","count":2},{"key":"m365EntraGuestUserRoleId","count":2},{"key":"merakiDestinationCidr","count":2},{"key":"m365EntraDefaultUserRolePermissions","count":2},{"key":"m365EntraClientAppTypes","count":4},{"key":"merakiPolicyKind","count":2},{"key":"uniqueIdentifier","count":32},{"key":"m365EntraAllowInvitesFrom","count":2},{"key":"id","count":32},{"key":"merakiComment","count":2},{"key":"m365EntraPolicyMigrationState","count":2},{"key":"m365EntraDisplayName","count":8},{"key":"m365EntraGrantCustomAuthenticationFactors","count":4},{"key":"m365EntraSourceCreatedDateTime","count":4},{"key":"m365EntraSessionSecureSignIn","count":2},{"key":"managementDomain","count":32},{"key":"sourceNames","count":32},{"key":"merakiSourceNetworkId","count":2},{"key":"m365EntraPlatformsInclude","count":2},{"key":"m365EntraBlockMsolPowershell","count":2},{"key":"m365EntraAllowedToUseSspr","count":2},{"key":"m365EntraGrantTermsOfUse","count":4},{"key":"m365EntraSourceExternalId","count":8},{"key":"m365EntraState","count":4},{"key":"m365EntraSourceModifiedDateTime","count":4},{"key":"tenantId","count":32},{"key":"merakiSourcePort","count":2},{"key":"item","count":32},{"key":"m365EntraSignInRiskLevels","count":4},{"key":"sophosSourceExternalId","count":22},{"key":"m365EntraGrantBuiltInControls","count":4},{"key":"m365EntraAllowedToSignUpEmailBasedSubscriptions","count":2},{"key":"m365EntraGrantOperator","count":4},{"key":"merakiProtocol","count":2},{"key":"m365EntraPlatformsExclude","count":2},{"key":"m365EntraPolicyType","count":8},{"key":"m365EntraUserRiskLevels","count":4},{"key":"sophosIsEnabled","count":22},{"key":"m365EntraDescription","count":4},{"key":"sophosAppliesToEndpointIds","count":2},{"key":"m365EntraAllowEmailVerifiedUsersToJoinOrganization","count":2},{"key":"m365EntraAllowUserConsentForRiskyApps","count":2}],"color":"#3930CF","colorHover":"#746EDD","colorSelected":"#27218C"},{"id":26,"label":"PolicyManagement","count":4,"properties":[{"key":"tenantSourceId","count":4},{"key":"tenantId","count":4}],"color":"#5330CF","colorHover":"#866EDD","colorSelected":"#38218C"},{"id":27,"label":"Role","count":301,"properties":[{"key":"merakiRoleScope","count":1},{"key":"m365EntraPermissionCondition","count":10},{"key":"m365EntraRoleTemplateId","count":56},{"key":"merakiName","count":1},{"key":"m365EntraVersion","count":290},{"key":"tenantId","count":301},{"key":"m365EntraSourceExternalId","count":300},{"key":"managementDomain","count":301},{"key":"m365EntraDescription","count":290},{"key":"m365EntraIsEnabled","count":300},{"key":"item","count":301},{"key":"m365EntraIsBuiltIn","count":300},{"key":"m365EntraAllowedResourceActions","count":288},{"key":"m365EntraRoleProvider","count":300},{"key":"id","count":301},{"key":"uniqueIdentifier","count":301},{"key":"m365EntraDisplayName","count":300},{"key":"sourceNames","count":301},{"key":"m365EntraResourceScopes","count":300},{"key":"m365EntraTemplateId","count":300},{"key":"m365EntraRoleSystems","count":300}],"color":"#6C30CF","colorHover":"#986EDD","colorSelected":"#4A218C"},{"id":28,"label":"RoleAccessManagement","count":4,"properties":[{"key":"tenantSourceId","count":4},{"key":"tenantId","count":4}],"color":"#8630CF","colorHover":"#AA6EDD","colorSelected":"#5B218C"},{"id":29,"label":"ServiceAccount","count":611,"properties":[{"key":"m365EntraPreferredSingleSignOnMode","count":8},{"key":"m365EntraApplicationTemplateId","count":10},{"key":"m365EntraSourceExternalId","count":611},{"key":"sourceNames","count":611},{"key":"m365EntraAccountEnabled","count":611},{"key":"m365EntraAppRoleAssignmentRequired","count":611},{"key":"managementDomain","count":611},{"key":"m365EntraSourceCreatedDateTime","count":611},{"key":"item","count":611},{"key":"uniqueIdentifier","count":611},{"key":"m365EntraHomepage","count":24},{"key":"m365EntraTags","count":611},{"key":"m365EntraDisplayName","count":611},{"key":"m365EntraServicePrincipalType","count":611},{"key":"tenantId","count":611},{"key":"m365EntraApplicationId","count":611},{"key":"m365EntraSourceCreatedByAppId","count":68},{"key":"id","count":611},{"key":"m365EntraSignInAudience","count":609},{"key":"m365EntraAppDisplayName","count":609}],"color":"#A030CF","colorHover":"#BC6EDD","colorSelected":"#6C218C"},{"id":30,"label":"Software","count":128,"properties":[{"key":"merakiVersion","count":4},{"key":"merakiSoftwareType","count":4},{"key":"merakiModels","count":4},{"key":"sourceNames","count":128},{"key":"sophosBuilds","count":10},{"key":"uniqueIdentifier","count":128},{"key":"sophosName","count":124},{"key":"merakiProductTypes","count":4},{"key":"sophosMajorVersion","count":10},{"key":"sophosIsServer","count":10},{"key":"sophosPlatform","count":10},{"key":"sophosMinorVersion","count":10},{"key":"tenantId","count":128},{"key":"sophosSoftwareType","count":124},{"key":"sophosVendor","count":114},{"key":"sophosVersion","count":114}],"color":"#B930CF","colorHover":"#CE6EDD","colorSelected":"#7E218C"},{"id":31,"label":"Ssid","count":15,"properties":[{"key":"merakiIsDnsRewriteEnabled","count":12},{"key":"merakiIsAdultContentFilteringEnabled","count":12},{"key":"merakiIsDot11rAdaptive","count":4},{"key":"merakiIsDot11rEnabled","count":4},{"key":"merakiIsAdminAccessible","count":15},{"key":"merakiBandSelection","count":15},{"key":"tenantId","count":15},{"key":"merakiWpaEncryptionMode","count":4},{"key":"merakiVlanId","count":3},{"key":"merakiSourceNetworkId","count":15},{"key":"merakiAuthenticationMode","count":15},{"key":"uniqueIdentifier","count":15},{"key":"merakiIsVlanTaggingEnabled","count":15},{"key":"merakiIsLanIsolationEnabled","count":15},{"key":"merakiPerSsidBandwidthLimitDown","count":15},{"key":"merakiIsMandatoryDhcp","count":15},{"key":"merakiPerClientBandwidthLimitUp","count":15},{"key":"merakiName","count":15},{"key":"merakiPerClientBandwidthLimitDown","count":15},{"key":"sourceNames","count":15},{"key":"merakiIsDot11wEnabled","count":4},{"key":"merakiIsDot11wRequired","count":4},{"key":"merakiIsEnabled","count":15},{"key":"merakiIsSpeedburstEnabled","count":15},{"key":"merakiIsVisible","count":15},{"key":"merakiSourceOrganizationId","count":15},{"key":"merakiMinBitrateMbps","count":15},{"key":"merakiIpAssignmentMode","count":15},{"key":"merakiPerSsidBandwidthLimitUp","count":15},{"key":"merakiSplashPage","count":15},{"key":"merakiIsAvailableOnAllAps","count":15},{"key":"merakiEncryptionMode","count":4},{"key":"merakiSsidNumber","count":15}],"color":"#CF30CA","colorHover":"#DD6EDA","colorSelected":"#8C218A"},{"id":32,"label":"Subnet","count":14,"properties":[{"key":"merakiUsedCount","count":8},{"key":"tenantId","count":14},{"key":"merakiVlanId","count":8},{"key":"sourceNames","count":14},{"key":"merakiApplianceIp","count":8},{"key":"merakiFreeCount","count":8},{"key":"merakiName","count":14},{"key":"merakiSourceOrganizationId","count":8},{"key":"uniqueIdentifier","count":14},{"key":"merakiInterfaceId","count":8},{"key":"merakiSourceNetworkId","count":8},{"key":"merakiSourceVlanId","count":8},{"key":"merakiSubnet","count":14},{"key":"merakiSubnetKind","count":14}],"color":"#CF30B1","colorHover":"#DD6EC8","colorSelected":"#8C2178"},{"id":33,"label":"Tenant","count":2,"properties":[{"key":"tenantId","count":2},{"key":"tenantName","count":2},{"key":"subdomain","count":2}],"color":"#CF3097","colorHover":"#DD6EB6","colorSelected":"#8C2167"},{"id":34,"label":"TenantSource","count":4,"properties":[{"key":"sourceLabel","count":4},{"key":"sourceName","count":4},{"key":"tenantSourceId","count":4},{"key":"tenantId","count":4},{"key":"status","count":4}],"color":"#CF307D","colorHover":"#DD6EA4","colorSelected":"#8C2155"},{"id":35,"label":"Threat","count":99,"properties":[{"key":"sophosFirstSeenAts","count":99},{"key":"sophosIndicatorValue","count":99},{"key":"sophosHostNames","count":5},{"key":"sophosCategoryGroups","count":99},{"key":"sophosIocIds","count":99},{"key":"sophosIocCategories","count":99},{"key":"sophosIocSeverities","count":99},{"key":"uniqueIdentifier","count":99},{"key":"sophosDetectionType","count":99},{"key":"sourceNames","count":99},{"key":"tenantId","count":99}],"color":"#CF3064","colorHover":"#DD6E92","colorSelected":"#8C2144"},{"id":36,"label":"User","count":28,"properties":[{"key":"merakiTagAccess","count":2},{"key":"merakiOrganizationAccess","count":2},{"key":"merakiLastActiveAt","count":2},{"key":"merakiHasApiKey","count":2},{"key":"merakiEmail","count":2},{"key":"merakiAuthenticationMethod","count":2},{"key":"merakiAccountStatus","count":2},{"key":"merakiSourceExternalId","count":2},{"key":"m365EntraState","count":4},{"key":"m365EntraPostalCode","count":4},{"key":"m365EntraLegalAgeGroupClassification","count":2},{"key":"merakiIsTwoFactorAuthenticationEnabled","count":2},{"key":"m365EntraEmployeeType","count":2},{"key":"m365EntraEmployeeHireDate","count":2},{"key":"m365EntraCountry","count":2},{"key":"m365EntraCity","count":4},{"key":"m365EntraAgeGroup","count":2},{"key":"m365EntraPasswordPolicies","count":4},{"key":"m365EntraRiskState","count":6},{"key":"m365EntraRiskLevel","count":6},{"key":"m365EntraRiskDetail","count":6},{"key":"m365EntraLastPasswordChangeDateTime","count":24},{"key":"merakiSourceOrganizationId","count":2},{"key":"m365EntraImAddresses","count":24},{"key":"m365EntraForceChangePasswordNextSignIn","count":10},{"key":"sophosSourceUpdatedAt","count":2},{"key":"m365EntraStreetAddress","count":4},{"key":"m365EntraDisplayName","count":24},{"key":"m365EntraSignInSessionsValidFromDateTime","count":24},{"key":"m365EntraEmployeeId","count":2},{"key":"m365EntraMethodsRegistered","count":22},{"key":"tenantId","count":28},{"key":"sourceNames","count":28},{"key":"m365EntraLastSignInDateTime","count":18},{"key":"sophosLastName","count":2},{"key":"m365EntraMobilePhone","count":6},{"key":"m365EntraCompanyName","count":4},{"key":"sophosUserSourceType","count":2},{"key":"managementDomain","count":28},{"key":"sophosSourceCreatedAt","count":2},{"key":"m365EntraLastLoginDate","count":18},{"key":"id","count":28},{"key":"m365EntraUserType","count":24},{"key":"m365EntraIsSystemPreferredAuthenticationMethodEnabled","count":22},{"key":"m365EntraAccountEnabled","count":24},{"key":"merakiName","count":2},{"key":"m365EntraIsMfaRegistered","count":22},{"key":"sophosFirstName","count":2},{"key":"item","count":28},{"key":"m365EntraGivenName","count":22},{"key":"sophosSourceExternalTenantId","count":2},{"key":"m365EntraProxyAddresses","count":24},{"key":"m365EntraSurname","count":22},{"key":"m365EntraIsDeleted","count":6},{"key":"uniqueIdentifier","count":28},{"key":"sophosEmail","count":2},{"key":"sophosName","count":2},{"key":"m365EntraIsSsprCapable","count":22},{"key":"m365EntraUserPreferredMethodForSecondaryAuthentication","count":22},{"key":"m365EntraSourceExternalId","count":24},{"key":"sophosSourceExternalId","count":2},{"key":"m365EntraUserPrincipalName","count":24},{"key":"m365EntraLastNonInteractiveSignInDateTime","count":14},{"key":"m365EntraMfaStatus","count":22},{"key":"m365EntraManagerId","count":8},{"key":"m365EntraWeakPassword","count":24},{"key":"m365EntraIsSsprEnabled","count":22},{"key":"m365EntraSystemPreferredAuthenticationMethods","count":22},{"key":"m365EntraSourceCreatedDateTime","count":24},{"key":"m365EntraIsAdmin","count":22},{"key":"m365EntraBusinessPhones","count":24},{"key":"m365EntraIsMfaCapable","count":22},{"key":"m365EntraDepartment","count":10},{"key":"m365EntraManagerUserPrincipalName","count":8},{"key":"m365EntraIsPasswordlessCapable","count":22},{"key":"m365EntraIsSsprRegistered","count":22},{"key":"m365EntraOfficeLocation","count":4},{"key":"m365EntraSourceLastUpdatedDateTime","count":22},{"key":"m365EntraRiskLastUpdatedDateTime","count":6},{"key":"m365EntraUsageLocation","count":16},{"key":"m365EntraOtherMails","count":24},{"key":"m365EntraEmail","count":20},{"key":"m365EntraForceChangePasswordNextSignInWithMfa","count":10},{"key":"m365EntraLastSuccessfulSignInDateTime","count":14},{"key":"m365EntraJobTitle","count":8},{"key":"m365EntraManagerDisplayName","count":8},{"key":"m365EntraCertificateUserIds","count":24},{"key":"m365EntraMailNickname","count":24},{"key":"m365EntraManagerEmail","count":8}],"color":"#CF304A","colorHover":"#DD6E80","colorSelected":"#8C2132"}],"edges":[{"id":0,"type":"HAS_SOURCE","count":4,"properties":[],"startLabel":"Tenant","endLabel":"TenantSource","source":33,"target":34},{"id":1,"type":"HAS_ENTITY_MANAGEMENT","count":4,"properties":[],"startLabel":"TenantSource","endLabel":"EntityManagement","source":34,"target":12},{"id":2,"type":"MANAGES","count":4,"properties":[],"startLabel":"EntityManagement","endLabel":"IdentityManagement","source":12,"target":16},{"id":3,"type":"MANAGES","count":4,"properties":[],"startLabel":"EntityManagement","endLabel":"DeviceManagement","source":12,"target":9},{"id":4,"type":"MANAGES","count":4,"properties":[],"startLabel":"EntityManagement","endLabel":"ApplicationManagement","source":12,"target":2},{"id":5,"type":"MANAGES","count":4,"properties":[],"startLabel":"EntityManagement","endLabel":"RoleAccessManagement","source":12,"target":28},{"id":6,"type":"MANAGES","count":4,"properties":[],"startLabel":"EntityManagement","endLabel":"PolicyManagement","source":12,"target":26},{"id":7,"type":"MANAGES","count":4,"properties":[],"startLabel":"EntityManagement","endLabel":"LicenseManagement","source":12,"target":18},{"id":8,"type":"MANAGES","count":4,"properties":[],"startLabel":"EntityManagement","endLabel":"EventManagement","source":12,"target":14},{"id":9,"type":"MANAGES","count":4,"properties":[],"startLabel":"EntityManagement","endLabel":"NetworkManagement","source":12,"target":22},{"id":10,"type":"CONTAINS","count":3,"properties":[],"startLabel":"IdentityManagement","endLabel":"Organization","source":16,"target":23},{"id":11,"type":"CONTAINS","count":28,"properties":[],"startLabel":"IdentityManagement","endLabel":"User","source":16,"target":36},{"id":12,"type":"CONTAINS","count":7,"properties":[],"startLabel":"IdentityManagement","endLabel":"Location","source":16,"target":19},{"id":13,"type":"CONTAINS","count":693,"properties":[],"startLabel":"DeviceManagement","endLabel":"Device","source":9,"target":8},{"id":14,"type":"CONTAINS","count":128,"properties":[],"startLabel":"DeviceManagement","endLabel":"Software","source":9,"target":30},{"id":15,"type":"CONTAINS","count":301,"properties":[],"startLabel":"RoleAccessManagement","endLabel":"Role","source":28,"target":27},{"id":16,"type":"CONTAINS","count":32,"properties":[],"startLabel":"PolicyManagement","endLabel":"Policy","source":26,"target":25},{"id":17,"type":"CONTAINS","count":18,"properties":[],"startLabel":"LicenseManagement","endLabel":"License","source":18,"target":17},{"id":18,"type":"CONTAINS","count":1,"properties":[],"startLabel":"EventManagement","endLabel":"Alert","source":14,"target":0},{"id":19,"type":"CONTAINS","count":2,"properties":[],"startLabel":"NetworkManagement","endLabel":"Network","source":22,"target":20},{"id":20,"type":"CONTAINS","count":15,"properties":[],"startLabel":"NetworkManagement","endLabel":"Ssid","source":22,"target":31},{"id":21,"type":"CONTAINS","count":14,"properties":[],"startLabel":"NetworkManagement","endLabel":"Subnet","source":22,"target":32},{"id":22,"type":"CONTAINS","count":315,"properties":[],"startLabel":"NetworkManagement","endLabel":"NetworkInterface","source":22,"target":21},{"id":23,"type":"CONTAINS","count":32,"properties":[],"startLabel":"IdentityManagement","endLabel":"Group","source":16,"target":15},{"id":24,"type":"CONTAINS","count":4,"properties":[],"startLabel":"IdentityManagement","endLabel":"Domain","source":16,"target":10},{"id":25,"type":"CONTAINS","count":4,"properties":[],"startLabel":"IdentityManagement","endLabel":"Department","source":16,"target":6},{"id":26,"type":"CONTAINS","count":36,"properties":[],"startLabel":"ApplicationManagement","endLabel":"Application","source":2,"target":1},{"id":27,"type":"CONTAINS","count":611,"properties":[],"startLabel":"ApplicationManagement","endLabel":"ServiceAccount","source":2,"target":29},{"id":28,"type":"CONTAINS","count":24,"properties":[],"startLabel":"RoleAccessManagement","endLabel":"AuthenticationMethod","source":28,"target":3},{"id":29,"type":"CONTAINS","count":18,"properties":[],"startLabel":"RoleAccessManagement","endLabel":"Credential","source":28,"target":5},{"id":30,"type":"CONTAINS","count":3379,"properties":[],"startLabel":"RoleAccessManagement","endLabel":"Permission","source":28,"target":24},{"id":31,"type":"CONTAINS","count":474,"properties":[],"startLabel":"DeviceManagement","endLabel":"Encryption","source":9,"target":11},{"id":32,"type":"CONTAINS","count":283,"properties":[],"startLabel":"EventManagement","endLabel":"Event","source":14,"target":13},{"id":33,"type":"CONTAINS","count":177,"properties":[],"startLabel":"EventManagement","endLabel":"Detection","source":14,"target":7},{"id":34,"type":"CONTAINS","count":6,"properties":[],"startLabel":"EventManagement","endLabel":"Case","source":14,"target":4},{"id":35,"type":"CONTAINS","count":99,"properties":[],"startLabel":"EventManagement","endLabel":"Threat","source":14,"target":35},{"id":36,"type":"REPORTED_BY","count":28,"properties":[{"key":"sourceNames","count":28},{"key":"lastSeenAt","count":28},{"key":"isReported","count":28}],"startLabel":"User","endLabel":"TenantSource","source":36,"target":34},{"id":37,"type":"IN_DEPARTMENT","count":10,"properties":[{"key":"sourceNames","count":10},{"key":"lastSeenAt","count":10},{"key":"isReported","count":10}],"startLabel":"User","endLabel":"Department","source":36,"target":6},{"id":38,"type":"MEMBER_OF","count":56,"properties":[{"key":"sourceNames","count":56},{"key":"memberType","count":56},{"key":"lastSeenAt","count":56},{"key":"isReported","count":56}],"startLabel":"User","endLabel":"Group","source":36,"target":15},{"id":39,"type":"TRANSITIVELY_MEMBER_OF","count":56,"properties":[{"key":"sourceNames","count":56},{"key":"memberType","count":56},{"key":"lastSeenAt","count":56},{"key":"isReported","count":56}],"startLabel":"User","endLabel":"Group","source":36,"target":15},{"id":40,"type":"ASSIGNED_ROLE","count":32,"properties":[{"key":"sourceNames","count":32},{"key":"scheduleStartDateTime","count":32},{"key":"principalId","count":32},{"key":"principalType","count":32},{"key":"scheduleKind","count":32},{"key":"sourceCreatedDateTime","count":18},{"key":"status","count":32},{"key":"memberType","count":32},{"key":"lastSeenAt","count":32},{"key":"assignmentKinds","count":32},{"key":"directoryScopeId","count":32},{"key":"sourceModifiedDateTime","count":4},{"key":"isReported","count":32},{"key":"assignmentProvider","count":30},{"key":"roleDefinitionId","count":32},{"key":"assignmentType","count":30},{"key":"scheduleExpirationType","count":32}],"startLabel":"User","endLabel":"Role","source":36,"target":27},{"id":41,"type":"ASSIGNED_PERMISSION","count":24,"properties":[{"key":"sourceNames","count":24},{"key":"principalType","count":24},{"key":"lastSeenAt","count":24},{"key":"isReported","count":24}],"startLabel":"User","endLabel":"Permission","source":36,"target":24},{"id":42,"type":"GRANTED_ACCESS_TO","count":8,"properties":[{"key":"scopes","count":8},{"key":"sourceNames","count":8},{"key":"lastSeenAt","count":8},{"key":"consentTypes","count":8},{"key":"isReported","count":8}],"startLabel":"User","endLabel":"ServiceAccount","source":36,"target":29},{"id":43,"type":"HAS_AUTHENTICATION_METHOD","count":24,"properties":[{"key":"sourceNames","count":24},{"key":"lastSeenAt","count":24},{"key":"isReported","count":24}],"startLabel":"User","endLabel":"AuthenticationMethod","source":36,"target":3},{"id":44,"type":"OWNS","count":36,"properties":[{"key":"sourceNames","count":36},{"key":"ownerType","count":36},{"key":"lastSeenAt","count":36},{"key":"isReported","count":36}],"startLabel":"User","endLabel":"Group","source":36,"target":15},{"id":45,"type":"AT_LOCATION","count":6,"properties":[{"key":"sourceNames","count":6},{"key":"lastSeenAt","count":6},{"key":"isReported","count":6}],"startLabel":"User","endLabel":"Location","source":36,"target":19},{"id":46,"type":"ASSIGNED_LICENSE","count":14,"properties":[{"key":"sourceNames","count":14},{"key":"lastSeenAt","count":14},{"key":"isReported","count":14}],"startLabel":"User","endLabel":"License","source":36,"target":17},{"id":47,"type":"HAS_DEVICE","count":10,"properties":[{"key":"sourceNames","count":10},{"key":"relationshipType","count":10},{"key":"lastSeenAt","count":10},{"key":"isReported","count":10}],"startLabel":"User","endLabel":"Device","source":36,"target":8},{"id":48,"type":"OWNS","count":2,"properties":[{"key":"sourceNames","count":2},{"key":"ownerType","count":2},{"key":"lastSeenAt","count":2},{"key":"isReported","count":2}],"startLabel":"User","endLabel":"ServiceAccount","source":36,"target":29},{"id":49,"type":"REPORTED_BY","count":693,"properties":[{"key":"sourceNames","count":693},{"key":"lastSeenAt","count":693},{"key":"isReported","count":693}],"startLabel":"Device","endLabel":"TenantSource","source":8,"target":34},{"id":50,"type":"REPORTED_BY","count":32,"properties":[{"key":"sourceNames","count":32},{"key":"lastSeenAt","count":32},{"key":"isReported","count":32}],"startLabel":"Group","endLabel":"TenantSource","source":15,"target":34},{"id":51,"type":"ASSIGNED_PERMISSION","count":2,"properties":[{"key":"sourceNames","count":2},{"key":"principalType","count":2},{"key":"lastSeenAt","count":2},{"key":"isReported","count":2}],"startLabel":"Group","endLabel":"Permission","source":15,"target":24},{"id":52,"type":"REPORTED_BY","count":3,"properties":[{"key":"sourceNames","count":3},{"key":"lastSeenAt","count":3},{"key":"isReported","count":3}],"startLabel":"Organization","endLabel":"TenantSource","source":23,"target":34},{"id":53,"type":"HAS_DOMAIN","count":4,"properties":[{"key":"sourceNames","count":4},{"key":"lastSeenAt","count":4},{"key":"isReported","count":4}],"startLabel":"Organization","endLabel":"Domain","source":23,"target":10},{"id":54,"type":"REPORTED_BY","count":4,"properties":[{"key":"sourceNames","count":4},{"key":"lastSeenAt","count":4},{"key":"isReported","count":4}],"startLabel":"Domain","endLabel":"TenantSource","source":10,"target":34},{"id":55,"type":"REPORTED_BY","count":4,"properties":[{"key":"sourceNames","count":4},{"key":"lastSeenAt","count":4},{"key":"isReported","count":4}],"startLabel":"Department","endLabel":"TenantSource","source":6,"target":34},{"id":56,"type":"REPORTED_BY","count":7,"properties":[{"key":"sourceNames","count":7},{"key":"lastSeenAt","count":7},{"key":"isReported","count":7}],"startLabel":"Location","endLabel":"TenantSource","source":19,"target":34},{"id":57,"type":"REPORTED_BY","count":36,"properties":[{"key":"sourceNames","count":36},{"key":"lastSeenAt","count":36},{"key":"isReported","count":36}],"startLabel":"Application","endLabel":"TenantSource","source":1,"target":34},{"id":58,"type":"REQUIRES_PERMISSION","count":278,"properties":[{"key":"permissionTypes","count":278},{"key":"sourceNames","count":278},{"key":"lastSeenAt","count":278},{"key":"isReported","count":278}],"startLabel":"Application","endLabel":"Permission","source":1,"target":24},{"id":59,"type":"REPORTED_BY","count":611,"properties":[{"key":"sourceNames","count":611},{"key":"lastSeenAt","count":611},{"key":"isReported","count":611}],"startLabel":"ServiceAccount","endLabel":"TenantSource","source":29,"target":34},{"id":60,"type":"INSTANCE_OF","count":36,"properties":[{"key":"sourceNames","count":36},{"key":"lastSeenAt","count":36},{"key":"isReported","count":36}],"startLabel":"ServiceAccount","endLabel":"Application","source":29,"target":1},{"id":61,"type":"HAS_CREDENTIAL","count":18,"properties":[{"key":"sourceNames","count":18},{"key":"lastSeenAt","count":18},{"key":"isReported","count":18}],"startLabel":"ServiceAccount","endLabel":"Credential","source":29,"target":5},{"id":62,"type":"HAS_PERMISSION","count":3769,"properties":[{"key":"sourceNames","count":3769},{"key":"lastSeenAt","count":3769},{"key":"isReported","count":3769}],"startLabel":"ServiceAccount","endLabel":"Permission","source":29,"target":24},{"id":63,"type":"ASSIGNED_PERMISSION","count":294,"properties":[{"key":"sourceNames","count":294},{"key":"principalType","count":294},{"key":"lastSeenAt","count":294},{"key":"isReported","count":294}],"startLabel":"ServiceAccount","endLabel":"Permission","source":29,"target":24},{"id":64,"type":"GRANTED_ACCESS_TO","count":99,"properties":[{"key":"scopes","count":99},{"key":"sourceNames","count":99},{"key":"lastSeenAt","count":99},{"key":"consentTypes","count":99},{"key":"isReported","count":99}],"startLabel":"ServiceAccount","endLabel":"ServiceAccount","source":29,"target":29},{"id":65,"type":"ASSIGNED_ROLE","count":4,"properties":[{"key":"sourceNames","count":4},{"key":"principalId","count":4},{"key":"principalType","count":4},{"key":"scheduleKind","count":4},{"key":"lastSeenAt","count":4},{"key":"assignmentKinds","count":4},{"key":"directoryScopeId","count":4},{"key":"isReported","count":4},{"key":"assignmentProvider","count":4},{"key":"roleDefinitionId","count":4},{"key":"assignmentType","count":4},{"key":"status","count":4},{"key":"memberType","count":4},{"key":"scheduleExpirationType","count":4},{"key":"scheduleStartDateTime","count":4}],"startLabel":"ServiceAccount","endLabel":"Role","source":29,"target":27},{"id":66,"type":"OWNS","count":4,"properties":[{"key":"sourceNames","count":4},{"key":"ownerType","count":4},{"key":"lastSeenAt","count":4},{"key":"isReported","count":4}],"startLabel":"ServiceAccount","endLabel":"ServiceAccount","source":29,"target":29},{"id":67,"type":"REPORTED_BY","count":18,"properties":[{"key":"sourceNames","count":18},{"key":"lastSeenAt","count":18},{"key":"isReported","count":18}],"startLabel":"License","endLabel":"TenantSource","source":17,"target":34},{"id":68,"type":"REPORTED_BY","count":301,"properties":[{"key":"sourceNames","count":301},{"key":"lastSeenAt","count":301},{"key":"isReported","count":301}],"startLabel":"Role","endLabel":"TenantSource","source":27,"target":34},{"id":69,"type":"REPORTED_BY","count":32,"properties":[{"key":"sourceNames","count":32},{"key":"lastSeenAt","count":32},{"key":"isReported","count":32}],"startLabel":"Policy","endLabel":"TenantSource","source":25,"target":34},{"id":70,"type":"REPORTED_BY","count":24,"properties":[{"key":"sourceNames","count":24},{"key":"lastSeenAt","count":24},{"key":"isReported","count":24}],"startLabel":"AuthenticationMethod","endLabel":"TenantSource","source":3,"target":34},{"id":71,"type":"REPORTED_BY","count":18,"properties":[{"key":"sourceNames","count":18},{"key":"lastSeenAt","count":18},{"key":"isReported","count":18}],"startLabel":"Credential","endLabel":"TenantSource","source":5,"target":34},{"id":72,"type":"REPORTED_BY","count":3379,"properties":[{"key":"sourceNames","count":3379},{"key":"lastSeenAt","count":3379},{"key":"isReported","count":3379}],"startLabel":"Permission","endLabel":"TenantSource","source":24,"target":34},{"id":73,"type":"HAS_VOLUME","count":474,"properties":[{"key":"sourceNames","count":474},{"key":"lastSeenAt","count":474},{"key":"isReported","count":474}],"startLabel":"Device","endLabel":"Encryption","source":8,"target":11},{"id":74,"type":"RUNS_SOFTWARE","count":3368,"properties":[{"key":"status","count":2872},{"key":"sourceNames","count":3368},{"key":"lastSeenAt","count":3368},{"key":"isReported","count":3368}],"startLabel":"Device","endLabel":"Software","source":8,"target":30},{"id":75,"type":"HAS_THREAT","count":100,"properties":[{"key":"sourceNames","count":100},{"key":"lastSeenAt","count":100},{"key":"isReported","count":100}],"startLabel":"Device","endLabel":"Threat","source":8,"target":35},{"id":76,"type":"HAS_EVENT","count":106,"properties":[{"key":"sourceNames","count":106},{"key":"lastSeenAt","count":106},{"key":"isReported","count":106}],"startLabel":"Device","endLabel":"Event","source":8,"target":13},{"id":77,"type":"APPLIES_TO","count":2,"properties":[{"key":"sourceNames","count":2},{"key":"lastSeenAt","count":2},{"key":"isReported","count":2}],"startLabel":"Policy","endLabel":"Device","source":25,"target":8},{"id":78,"type":"REPORTED_BY","count":283,"properties":[{"key":"sourceNames","count":283},{"key":"lastSeenAt","count":283},{"key":"isReported","count":283}],"startLabel":"Event","endLabel":"TenantSource","source":13,"target":34},{"id":79,"type":"REPORTED_BY","count":177,"properties":[{"key":"sourceNames","count":177},{"key":"lastSeenAt","count":177},{"key":"isReported","count":177}],"startLabel":"Detection","endLabel":"TenantSource","source":7,"target":34},{"id":80,"type":"MATCHED","count":229,"properties":[{"key":"sourceNames","count":229},{"key":"lastSeenAt","count":229},{"key":"isReported","count":229}],"startLabel":"Detection","endLabel":"Threat","source":7,"target":35},{"id":81,"type":"REPORTED_BY","count":6,"properties":[{"key":"sourceNames","count":6},{"key":"lastSeenAt","count":6},{"key":"isReported","count":6}],"startLabel":"Case","endLabel":"TenantSource","source":4,"target":34},{"id":82,"type":"REPORTED_BY","count":99,"properties":[{"key":"sourceNames","count":99},{"key":"lastSeenAt","count":99},{"key":"isReported","count":99}],"startLabel":"Threat","endLabel":"TenantSource","source":35,"target":34},{"id":83,"type":"REPORTED_BY","count":474,"properties":[{"key":"sourceNames","count":474},{"key":"lastSeenAt","count":474},{"key":"isReported","count":474}],"startLabel":"Encryption","endLabel":"TenantSource","source":11,"target":34},{"id":84,"type":"REPORTED_BY","count":128,"properties":[{"key":"sourceNames","count":128},{"key":"lastSeenAt","count":128},{"key":"isReported","count":128}],"startLabel":"Software","endLabel":"TenantSource","source":30,"target":34},{"id":85,"type":"HAS_NETWORK","count":2,"properties":[{"key":"sourceNames","count":2},{"key":"lastSeenAt","count":2},{"key":"isReported","count":2}],"startLabel":"Organization","endLabel":"Network","source":23,"target":20},{"id":86,"type":"HAS_ADMIN","count":2,"properties":[{"key":"sourceNames","count":2},{"key":"lastSeenAt","count":2},{"key":"isReported","count":2}],"startLabel":"Organization","endLabel":"User","source":23,"target":36},{"id":87,"type":"HAS_LICENSE","count":4,"properties":[{"key":"sourceNames","count":4},{"key":"lastSeenAt","count":4},{"key":"isReported","count":4}],"startLabel":"Organization","endLabel":"License","source":23,"target":17},{"id":88,"type":"REPORTED_BY","count":2,"properties":[{"key":"sourceNames","count":2},{"key":"lastSeenAt","count":2},{"key":"isReported","count":2}],"startLabel":"Network","endLabel":"TenantSource","source":20,"target":34},{"id":89,"type":"EXPORTS_SUBNET","count":6,"properties":[{"key":"sourceNames","count":6},{"key":"lastSeenAt","count":6},{"key":"isReported","count":6}],"startLabel":"Network","endLabel":"Subnet","source":20,"target":32},{"id":90,"type":"HAS_DEVICE","count":14,"properties":[{"key":"sourceNames","count":14},{"key":"lastSeenAt","count":14},{"key":"isReported","count":14}],"startLabel":"Network","endLabel":"Device","source":20,"target":8},{"id":91,"type":"HAS_SSID","count":15,"properties":[{"key":"sourceNames","count":15},{"key":"lastSeenAt","count":15},{"key":"isReported","count":15}],"startLabel":"Network","endLabel":"Ssid","source":20,"target":31},{"id":92,"type":"HAS_SUBNET","count":8,"properties":[{"key":"sourceNames","count":8},{"key":"lastSeenAt","count":8},{"key":"isReported","count":8}],"startLabel":"Network","endLabel":"Subnet","source":20,"target":32},{"id":93,"type":"ENFORCES","count":2,"properties":[{"key":"sourceNames","count":2},{"key":"lastSeenAt","count":2},{"key":"isReported","count":2}],"startLabel":"Network","endLabel":"Policy","source":20,"target":25},{"id":94,"type":"HAS_ALERT","count":1,"properties":[{"key":"sourceNames","count":1},{"key":"lastSeenAt","count":1},{"key":"isReported","count":1}],"startLabel":"Network","endLabel":"Alert","source":20,"target":0},{"id":95,"type":"VPN_PEER_WITH","count":2,"properties":[{"key":"peerType","count":2},{"key":"sourceNames","count":2},{"key":"lastSeenAt","count":2},{"key":"reachability","count":2},{"key":"isReported","count":2}],"startLabel":"Network","endLabel":"Network","source":20,"target":20},{"id":96,"type":"HAS_ROLE","count":2,"properties":[{"key":"sourceNames","count":2},{"key":"lastSeenAt","count":2},{"key":"accessLevel","count":2},{"key":"isReported","count":2}],"startLabel":"User","endLabel":"Role","source":36,"target":27},{"id":97,"type":"HAS_INTERFACE","count":315,"properties":[{"key":"sourceNames","count":315},{"key":"lastSeenAt","count":315},{"key":"isReported","count":315}],"startLabel":"Device","endLabel":"NetworkInterface","source":8,"target":21},{"id":98,"type":"AT_LOCATION","count":13,"properties":[{"key":"sourceNames","count":13},{"key":"lastSeenAt","count":13},{"key":"isReported","count":13}],"startLabel":"Device","endLabel":"Location","source":8,"target":19},{"id":99,"type":"CONNECTED_TO","count":189,"properties":[{"key":"switchport","count":100},{"key":"ssidName","count":86},{"key":"vlan","count":185},{"key":"usageTotalKb","count":189},{"key":"usageSentKb","count":189},{"key":"lastSeen","count":189},{"key":"firstSeen","count":189},{"key":"connectionType","count":189},{"key":"usageReceivedKb","count":189},{"key":"sourceNames","count":189},{"key":"lastSeenAt","count":189},{"key":"isReported","count":189},{"key":"status","count":189}],"startLabel":"Device","endLabel":"Device","source":8,"target":8},{"id":100,"type":"CONNECTED_VIA","count":86,"properties":[{"key":"sourceNames","count":86},{"key":"lastSeenAt","count":86},{"key":"isReported","count":86}],"startLabel":"Device","endLabel":"Ssid","source":8,"target":31},{"id":101,"type":"ON_SUBNET","count":184,"properties":[{"key":"sourceNames","count":184},{"key":"lastSeenAt","count":184},{"key":"isReported","count":184}],"startLabel":"Device","endLabel":"Subnet","source":8,"target":32},{"id":102,"type":"REPORTED_BY","count":15,"properties":[{"key":"sourceNames","count":15},{"key":"lastSeenAt","count":15},{"key":"isReported","count":15}],"startLabel":"Ssid","endLabel":"TenantSource","source":31,"target":34},{"id":103,"type":"TAGGED_SUBNET","count":3,"properties":[{"key":"sourceNames","count":3},{"key":"lastSeenAt","count":3},{"key":"isReported","count":3}],"startLabel":"Ssid","endLabel":"Subnet","source":31,"target":32},{"id":104,"type":"REPORTED_BY","count":14,"properties":[{"key":"sourceNames","count":14},{"key":"lastSeenAt","count":14},{"key":"isReported","count":14}],"startLabel":"Subnet","endLabel":"TenantSource","source":32,"target":34},{"id":105,"type":"REPORTED_BY","count":315,"properties":[{"key":"sourceNames","count":315},{"key":"lastSeenAt","count":315},{"key":"isReported","count":315}],"startLabel":"NetworkInterface","endLabel":"TenantSource","source":21,"target":34},{"id":106,"type":"REPORTED_BY","count":1,"properties":[{"key":"sourceNames","count":1},{"key":"lastSeenAt","count":1},{"key":"isReported","count":1}],"startLabel":"Alert","endLabel":"TenantSource","source":0,"target":34},{"id":107,"type":"AFFECTS","count":1,"properties":[{"key":"deviceName","count":1},{"key":"sourceNames","count":1},{"key":"lastSeenAt","count":1},{"key":"productType","count":1},{"key":"isReported","count":1}],"startLabel":"Alert","endLabel":"Device","source":0,"target":8}]};
+
+const SPINE_LABELS = new Set(["Tenant","TenantSource","EntityManagement",
+  "IdentityManagement","DeviceManagement","RoleAccessManagement",
+  "EventManagement","ApplicationManagement","LicenseManagement","PolicyManagement",
+  "NetworkManagement"]);
+const BOOKKEEPING = new Set(["tenantId","uniqueIdentifier","id","item","managementDomain","sourceNames","tenantSourceId","status","sourceName","sourceLabel","entityDefinitions","subdomain","tenantName","graphConventions"]);
+const SOURCE_COLOR = { m365_entra: "#3b6bef", sophos: "#1fab93", meraki: "#3f9ee0" };
+
+const byId = new Map();
+const nodes = RAW.nodes.map((n, i) => {
+  const angle = (i / RAW.nodes.length) * Math.PI * 2;
+  const r = SPINE_LABELS.has(n.label) ? 80 : 320;
+  const node = {
+    ...n, spine: SPINE_LABELS.has(n.label),
+    radius: n.label === "Tenant" ? 15 : (n.label === "TenantSource" ? 13 : (SPINE_LABELS.has(n.label) ? 11 : 9)),
+    x: Math.cos(angle) * r, y: Math.sin(angle) * r,
+    vx: 0, vy: 0, fx: null, fy: null,
+  };
+  byId.set(n.id, node);
+  return node;
+});
+const edges = RAW.edges.map(e => ({ ...e, a: byId.get(e.source), b: byId.get(e.target) })).filter(e => e.a && e.b);
+
+const neighbors = new Map();
+nodes.forEach(n => neighbors.set(n.id, []));
+edges.forEach(e => {
+  neighbors.get(e.a.id).push({ node: e.b, edge: e, dir: "out" });
+  neighbors.get(e.b.id).push({ node: e.a, edge: e, dir: "in" });
+});
+
+/* One physics step; settleLayout runs this synchronously ~400 times before
+   the first paint, so the whole simulation happens off-screen -- the page
+   never shows nodes drifting into place. */
+function physicsStep(alpha) {
+  const n = nodes.length;
+  for (let i = 0; i < n; i++) {
+    const a = nodes[i];
+    for (let j = i + 1; j < n; j++) {
+      const b = nodes[j];
+      let dx = a.x - b.x, dy = a.y - b.y;
+      let d2 = dx*dx + dy*dy;
+      if (d2 < 0.01) { dx = (Math.random()-0.5); dy = (Math.random()-0.5); d2 = 0.01; }
+      const d = Math.sqrt(d2);
+      const strength = (a.spine || b.spine) ? 9000 : 6000;
+      const force = (strength / d2) * alpha;
+      const fx = (dx / d) * force, fy = (dy / d) * force;
+      a.vx += fx; a.vy += fy; b.vx -= fx; b.vy -= fy;
+    }
+  }
+  for (const e of edges) {
+    let dx = e.b.x - e.a.x, dy = e.b.y - e.a.y;
+    const d = Math.sqrt(dx*dx + dy*dy) || 0.01;
+    const target = e.a.spine && e.b.spine ? 190 : (e.a.spine || e.b.spine ? 240 : 170);
+    const force = (d - target) * 0.04 * alpha;
+    const fx = (dx / d) * force, fy = (dy / d) * force;
+    e.a.vx += fx; e.a.vy += fy; e.b.vx -= fx; e.b.vy -= fy;
+  }
+  for (const a of nodes) {
+    a.vx += -a.x * 0.0009 * alpha;
+    a.vy += -a.y * 0.0009 * alpha;
+    if (a.fx != null) { a.x = a.fx; a.y = a.fy; a.vx = 0; a.vy = 0; continue; }
+    a.vx *= 0.82; a.vy *= 0.82;
+    a.x += a.vx; a.y += a.vy;
+  }
+}
+function settleLayout() {
+  let alpha = 1;
+  for (let i = 0; i < 400; i++) {
+    physicsStep(alpha);
+    alpha += (0 - alpha) * 0.0228;
+  }
+}
+settleLayout();
+
+/* ---------------------------------------------------------------------
+   Canvas / camera
+------------------------------------------------------------------------ */
+const canvas = document.getElementById("cv");
+const ctx = canvas.getContext("2d");
+let dpr = Math.max(1, window.devicePixelRatio || 1);
+let camX = 0, camY = 0, camZoom = 1;
+let w = 0, h = 0;
+
+function resize() {
+  w = window.innerWidth; h = window.innerHeight;
+  dpr = Math.max(1, window.devicePixelRatio || 1);
+  canvas.width = w * dpr; canvas.height = h * dpr;
+  canvas.style.width = w + "px"; canvas.style.height = h + "px";
+}
+window.addEventListener("resize", resize);
+resize();
+
+function worldToScreen(x, y) { return [ (x - camX) * camZoom + w/2, (y - camY) * camZoom + h/2 ]; }
+function screenToWorld(sx, sy) { return [ (sx - w/2) / camZoom + camX, (sy - h/2) / camZoom + camY ]; }
+
+let hovered = null, hoveredEdge = null, selected = null, searchTerm = "";
+
+function matchesSearch(n) {
+  if (!searchTerm) return false;
+  return n.label.toLowerCase().includes(searchTerm.toLowerCase());
+}
+
+function isDark() {
+  const attr = document.documentElement.getAttribute("data-theme");
+  if (attr === "dark") return true;
+  if (attr === "light") return false;
+  return window.matchMedia("(prefers-color-scheme: dark)").matches;
+}
+
+function draw() {
+  ctx.save();
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, w, h);
+  const dark = isDark();
+  const dotColor = dark ? "#1b202c" : "#d7dae2";
+  const gridSize = 34 * camZoom;
+  if (gridSize > 6) {
+    const [ox, oy] = worldToScreen(0,0);
+    ctx.fillStyle = dotColor;
+    const startX = ((ox % gridSize) + gridSize) % gridSize;
+    const startY = ((oy % gridSize) + gridSize) % gridSize;
+    for (let x = startX; x < w; x += gridSize) for (let y = startY; y < h; y += gridSize) { ctx.beginPath(); ctx.arc(x, y, 1, 0, 7); ctx.fill(); }
+  }
+
+  const activeNeighbors = selected ? new Set(neighbors.get(selected.id).map(x => x.node.id)) : null;
+  const dim = (n) => selected && n.id !== selected.id && !activeNeighbors.has(n.id);
+
+  for (const e of edges) {
+    const [ax, ay] = worldToScreen(e.a.x, e.a.y);
+    const [bx, by] = worldToScreen(e.b.x, e.b.y);
+    let alphaLine = 0.28, width = 1, strokeColor = dark ? "#3a4257" : "#c7cbd6";
+    const isSelEdge = selected && (e.a.id === selected.id || e.b.id === selected.id);
+    const isHovEdge = hoveredEdge && hoveredEdge.id === e.id;
+    if (isSelEdge || isHovEdge) { alphaLine = 0.95; width = 1.8; strokeColor = "#6d8dff"; }
+    else if (selected) { alphaLine = 0.06; }
+    ctx.globalAlpha = alphaLine; ctx.strokeStyle = strokeColor; ctx.lineWidth = width;
+    ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+
+    // Arrowhead at the target end, same alpha/color as the line it belongs
+    // to -- fades and highlights together with it, never drawn on its own.
+    const ang = Math.atan2(by-ay, bx-ax);
+    const tipR = e.b.radius * Math.min(1.4, Math.max(0.6, camZoom)) + 2;
+    const tx = bx - Math.cos(ang)*tipR, ty = by - Math.sin(ang)*tipR;
+    const headLen = isSelEdge || isHovEdge ? 7 : 5.5;
+    ctx.beginPath();
+    ctx.moveTo(tx, ty);
+    ctx.lineTo(tx - headLen*Math.cos(ang-0.42), ty - headLen*Math.sin(ang-0.42));
+    ctx.lineTo(tx - headLen*Math.cos(ang+0.42), ty - headLen*Math.sin(ang+0.42));
+    ctx.closePath();
+    ctx.fillStyle = strokeColor;
+    ctx.fill();
+
+    if ((isSelEdge || isHovEdge) && camZoom > 0.3) {
+      const mx = (ax+bx)/2, my = (ay+by)/2;
+      ctx.globalAlpha = 1; ctx.font = "600 10px ui-monospace, monospace";
+      const label = e.type;
+      const tw = ctx.measureText(label).width;
+      ctx.fillStyle = dark ? "#0b0e15" : "#ffffff";
+      ctx.fillRect(mx - tw/2 - 4, my - 8, tw + 8, 15);
+      ctx.fillStyle = "#6d8dff";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(label, mx, my);
+    }
+  }
+  ctx.globalAlpha = 1; ctx.textAlign = "start";
+
+  for (const n of nodes) {
+    const [sx, sy] = worldToScreen(n.x, n.y);
+    const r = n.radius * Math.min(1.4, Math.max(0.6, camZoom));
+    const isSel = selected && n.id === selected.id;
+    const isHov = hovered && n.id === hovered.id;
+    const isNeighbor = activeNeighbors && activeNeighbors.has(n.id);
+    const faded = dim(n) && !isHov;
+    const isMatch = matchesSearch(n);
+
+    ctx.globalAlpha = faded ? 0.18 : 1;
+    ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI*2);
+    ctx.fillStyle = isSel ? n.colorSelected : (isHov ? n.colorHover : n.color);
+    ctx.fill();
+    ctx.lineWidth = n.spine ? 2 : 1;
+    ctx.strokeStyle = dark ? "#0b0e15" : "#ffffff";
+    ctx.stroke();
+    if (isSel || isNeighbor || isHov) { ctx.lineWidth = 2; ctx.strokeStyle = "#6d8dff"; ctx.stroke(); }
+
+    if (isMatch && searchTerm) {
+      ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(sx, sy, r + 5, 0, Math.PI*2);
+      ctx.strokeStyle = "#ffb020"; ctx.lineWidth = 2; ctx.stroke();
+    }
+
+    if (camZoom > 0.35 || isHov || isSel) {
+      ctx.globalAlpha = faded ? 0.3 : 1;
+      ctx.fillStyle = dark ? "#c7cbe0" : "#3a4050";
+      ctx.font = (n.spine ? "700 " : "600 ") + "10.5px ui-monospace, monospace";
+      ctx.textAlign = "center"; ctx.textBaseline = "top";
+      ctx.fillText(n.label, sx, sy + r + 4);
+    }
+  }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+}
+
+function loop() { draw(); requestAnimationFrame(loop); }
+
+function nodeAt(sx, sy) {
+  let best = null, bestD = Infinity;
+  for (const n of nodes) {
+    const [nx, ny] = worldToScreen(n.x, n.y);
+    const r = n.radius + 5;
+    const dx = sx - nx, dy = sy - ny, d2 = dx*dx + dy*dy;
+    if (d2 < r*r && d2 < bestD) { bestD = d2; best = n; }
+  }
+  return best;
+}
+function edgeAt(sx, sy) {
+  let best = null, bestD = 8;
+  for (const e of edges) {
+    const [ax, ay] = worldToScreen(e.a.x, e.a.y);
+    const [bx, by] = worldToScreen(e.b.x, e.b.y);
+    const d = distToSegment(sx, sy, ax, ay, bx, by);
+    if (d < bestD) { bestD = d; best = e; }
+  }
+  return best;
+}
+function distToSegment(px, py, ax, ay, bx, by) {
+  const dx = bx-ax, dy = by-ay;
+  const len2 = dx*dx + dy*dy;
+  let t = len2 === 0 ? 0 : ((px-ax)*dx + (py-ay)*dy) / len2;
+  t = Math.max(0, Math.min(1, t));
+  const cx = ax + t*dx, cy = ay + t*dy;
+  return Math.hypot(px-cx, py-cy);
+}
+
+let isPanning = false, panStart = null, camStart = null;
+let dragNode = null, moved = false, downPos = null;
+
+canvas.addEventListener("mousedown", (ev) => {
+  const rect = canvas.getBoundingClientRect();
+  const sx = ev.clientX - rect.left, sy = ev.clientY - rect.top;
+  downPos = [sx, sy]; moved = false;
+  const n = nodeAt(sx, sy);
+  if (n) { dragNode = n; }
+  else { isPanning = true; panStart = [ev.clientX, ev.clientY]; camStart = [camX, camY]; canvas.classList.add("dragging"); }
+});
+
+window.addEventListener("mousemove", (ev) => {
+  const rect = canvas.getBoundingClientRect();
+  const sx = ev.clientX - rect.left, sy = ev.clientY - rect.top;
+  if (downPos && (Math.abs(sx-downPos[0]) > 3 || Math.abs(sy-downPos[1]) > 3)) moved = true;
+
+  if (dragNode) {
+    const [wx, wy] = screenToWorld(sx, sy);
+    dragNode.x = wx; dragNode.y = wy;
+    hideTooltip();
+    return;
+  }
+  if (isPanning) {
+    camX = camStart[0] - (ev.clientX - panStart[0]) / camZoom;
+    camY = camStart[1] - (ev.clientY - panStart[1]) / camZoom;
+    hideTooltip();
+    return;
+  }
+  const n = nodeAt(sx, sy);
+  hovered = n;
+  if (n) {
+    hoveredEdge = null;
+    canvas.style.cursor = "pointer";
+    showNodeTooltip(n, ev.clientX, ev.clientY);
+  } else {
+    const e = edgeAt(sx, sy);
+    hoveredEdge = e;
+    canvas.style.cursor = e ? "pointer" : "grab";
+    if (e) showEdgeTooltip(e, ev.clientX, ev.clientY); else hideTooltip();
+  }
+});
+
+window.addEventListener("mouseup", () => {
+  if (dragNode) { if (!moved) selectNode(dragNode); dragNode = null; }
+  else if (isPanning) {
+    if (!moved) { if (hoveredEdge) selectEdge(hoveredEdge); else selectNode(null); }
+    isPanning = false; canvas.classList.remove("dragging");
+  }
+  downPos = null;
+});
+
+canvas.addEventListener("wheel", (ev) => {
+  ev.preventDefault();
+  const rect = canvas.getBoundingClientRect();
+  const sx = ev.clientX - rect.left, sy = ev.clientY - rect.top;
+  const [wx, wy] = screenToWorld(sx, sy);
+  const factor = Math.exp(-ev.deltaY * 0.0012);
+  camZoom = Math.min(5, Math.max(0.15, camZoom * factor));
+  const [wx2, wy2] = screenToWorld(sx, sy);
+  camX += (wx - wx2); camY += (wy - wy2);
+}, { passive: false });
+
+document.getElementById("zin").onclick = () => { camZoom = Math.min(5, camZoom*1.25); };
+document.getElementById("zout").onclick = () => { camZoom = Math.max(0.15, camZoom/1.25); };
+document.getElementById("resetview").onclick = () => { camX=0; camY=0; camZoom=1; selectNode(null); };
+
+const tooltipEl = document.getElementById("tooltip");
+function showNodeTooltip(n, cx, cy) {
+  tooltipEl.style.display = "block";
+  tooltipEl.style.left = Math.min(window.innerWidth - 300, cx + 14) + "px";
+  tooltipEl.style.top = (cy + 14) + "px";
+  tooltipEl.innerHTML = '<div class="tt-label">' + (n.spine ? "structural node" : "entity type") + '</div><div class="tt-key">' + n.label + ' &middot; ' + n.count.toLocaleString() + ' instance' + (n.count===1?'':'s') + '</div>';
+}
+function showEdgeTooltip(e, cx, cy) {
+  tooltipEl.style.display = "block";
+  tooltipEl.style.left = Math.min(window.innerWidth - 300, cx + 14) + "px";
+  tooltipEl.style.top = (cy + 14) + "px";
+  tooltipEl.innerHTML = '<div class="tt-label">relationship</div><div class="tt-key">' + e.startLabel + ' &rarr; [' + e.type + '] &rarr; ' + e.endLabel + '</div>';
+}
+function hideTooltip() { tooltipEl.style.display = "none"; }
+
+/* ---------------------------------------------------------------------
+   Detail panel -- #detail-collapse toggles #detail.collapsed (hides
+   #detail-body via CSS only); selection/canvas highlighting untouched.
+   #detail-close is the original behavior: fully deselects.
+------------------------------------------------------------------------ */
+const detailEl = document.getElementById("detail");
+const detailLabelEl = document.getElementById("detail-label");
+const detailSubEl = document.getElementById("detail-sub");
+const detailBodyEl = document.getElementById("detail-body");
+
+function propBar(count, total, color) {
+  const pct = total ? Math.round((count/total)*100) : 0;
+  return '<div class="prop-bar-wrap"><div class="prop-bar" style="width:' + pct + '%;background:' + color + '"></div></div><div class="prop-pct">' + pct + '%</div>';
+}
+
+function groupNodeProps(n) {
+  const groups = [];
+  const bookkeeping = n.properties.filter(p => BOOKKEEPING.has(p.key));
+  if (bookkeeping.length) groups.push({ title: "System", color: "#8891a8", entries: bookkeeping });
+  const bySource = {};
+  const other = [];
+  for (const p of n.properties) {
+    if (BOOKKEEPING.has(p.key)) continue;
+    let matched = false;
+    for (const src of Object.keys(SOURCE_COLOR)) {
+      const prefix = toCamel(src);
+      if (p.key.startsWith(prefix)) { (bySource[src] = bySource[src] || []).push(p); matched = true; break; }
+    }
+    if (!matched) other.push(p);
+  }
+  for (const src of Object.keys(bySource)) groups.push({ title: srcLabel(src), color: SOURCE_COLOR[src], entries: bySource[src] });
+  if (other.length) groups.push({ title: "Other", color: "#9aa1b5", entries: other });
+  return groups;
+}
+function toCamel(s) { const [head, ...rest] = s.split("_"); return head + rest.map(w => w[0].toUpperCase()+w.slice(1)).join(""); }
+function srcLabel(s) { return s === "m365_entra" ? "M365 Entra" : s.charAt(0).toUpperCase()+s.slice(1); }
+function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c])); }
+
+function selectNode(n) {
+  selected = n; hoveredEdge = null;
+  if (!n) { detailEl.classList.remove("open"); return; }
+  detailEl.classList.add("open");
+  detailLabelEl.textContent = n.label;
+  detailLabelEl.style.background = n.color + "26";
+  detailLabelEl.style.color = n.colorSelected;
+  detailSubEl.textContent = n.count.toLocaleString() + " instance" + (n.count===1?"":"s") + (n.spine ? " · structural node" : "");
+
+  let html = "";
+  const groups = groupNodeProps(n);
+  for (const g of groups) {
+    html += '<div class="prop-group"><div class="prop-group-title"><span class="prop-group-dot" style="background:' + g.color + '"></span>' + g.title + ' properties</div>';
+    for (const p of g.entries) {
+      html += '<div class="prop-row"><div class="prop-k">' + escapeHtml(p.key) + '</div>' + propBar(p.count, n.count, g.color) + '</div>';
+    }
+    html += '</div>';
+  }
+
+  const rels = neighbors.get(n.id) || [];
+  if (rels.length) {
+    html += '<div class="prop-group-title" style="margin-top:4px">Relationships (' + rels.length + ')</div><div>';
+    for (const r of rels) {
+      html += '<div class="rel-row" data-target="' + r.node.id + '">' +
+        '<span class="rel-dir">' + (r.dir === "out" ? "&rarr;" : "&larr;") + '</span>' +
+        '<span class="rel-type">' + r.edge.type + '</span>' +
+        '<span class="rel-target">' + escapeHtml(r.node.label) + '</span>' +
+        '<span class="rel-count">' + r.edge.count.toLocaleString() + '</span></div>';
+    }
+    html += '</div>';
+  }
+  detailBodyEl.innerHTML = html;
+  detailBodyEl.querySelectorAll(".rel-row").forEach(el => {
+    el.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const target = byId.get(parseInt(el.dataset.target, 10));
+      if (target) selectNode(target);
+    });
+  });
+}
+
+function selectEdge(e) {
+  selected = null; hoveredEdge = e;
+  detailEl.classList.add("open");
+  detailLabelEl.textContent = e.type;
+  detailLabelEl.style.background = "#6d8dff26";
+  detailLabelEl.style.color = "#6d8dff";
+  detailSubEl.textContent = e.startLabel + " → " + e.endLabel + " · " + e.count.toLocaleString() + " instance" + (e.count===1?"":"s");
+  let html = '<div class="prop-group"><div class="prop-group-title"><span class="prop-group-dot" style="background:#6d8dff"></span>Relationship properties</div>';
+  if (!e.properties.length) html += '<div class="prop-row"><div class="prop-k" style="color:var(--text-faint)">(no properties)</div></div>';
+  for (const p of e.properties) html += '<div class="prop-row"><div class="prop-k">' + escapeHtml(p.key) + '</div>' + propBar(p.count, e.count, "#6d8dff") + '</div>';
+  html += '</div>';
+  html += '<div class="rel-row" data-target="' + e.a.id + '"><span class="rel-dir">&larr;</span><span class="rel-target">' + escapeHtml(e.startLabel) + '</span></div>';
+  html += '<div class="rel-row" data-target="' + e.b.id + '"><span class="rel-dir">&rarr;</span><span class="rel-target">' + escapeHtml(e.endLabel) + '</span></div>';
+  detailBodyEl.innerHTML = html;
+  detailBodyEl.querySelectorAll(".rel-row").forEach(el => {
+    el.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const target = byId.get(parseInt(el.dataset.target, 10));
+      if (target) selectNode(target);
+    });
+  });
+}
+
+document.getElementById("detail-close").onclick = (ev) => {
+  ev.stopPropagation();
+  selectNode(null);
+  hoveredEdge = null;
+  detailEl.classList.remove("open");
+};
+
+document.getElementById("detail-collapse").onclick = (ev) => {
+  ev.stopPropagation();
+  detailEl.classList.toggle("collapsed");
+};
+
+/* ---------------------------------------------------------------------
+   Legend -- flat list (spine first, then sorted by count), same as
+   before. Its own independent collapse toggle.
+------------------------------------------------------------------------ */
+const legendEl = document.getElementById("legend");
+const legendBodyEl = document.getElementById("legend-body");
+const legendCountEl = document.getElementById("legend-count");
+
+function buildLegend() {
+  legendCountEl.textContent = nodes.length;
+  const sorted = [...nodes].sort((a,b) => (b.spine?1:0) - (a.spine?1:0) || b.count - a.count);
+  let html = "";
+  for (const n of sorted) {
+    html += '<div class="legend-row" data-id="' + n.id + '">' +
+      '<span class="legend-swatch" style="background:' + n.color + '"></span>' +
+      '<span class="legend-label">' + n.label + '</span>' +
+      '<span class="legend-count">' + n.count.toLocaleString() + '</span></div>';
+  }
+  legendBodyEl.innerHTML = html;
+  legendBodyEl.querySelectorAll(".legend-row").forEach(el => {
+    el.addEventListener("click", () => {
+      const n = byId.get(parseInt(el.dataset.id, 10));
+      selectNode(n);
+      camX = n.x; camY = n.y;
+    });
+  });
+}
+document.getElementById("legend-toggle").onclick = () => {
+  legendEl.classList.toggle("collapsed");
+};
+
+/* ---------------------------------------------------------------------
+   Search
+------------------------------------------------------------------------ */
+const searchEl = document.getElementById("search");
+searchEl.addEventListener("input", () => {
+  searchTerm = searchEl.value.trim();
+  if (searchTerm) {
+    const match = nodes.find(matchesSearch);
+    if (match) { camX = match.x; camY = match.y; }
+  }
+});
+
+document.getElementById("stats").textContent = nodes.length + " entity types · " + edges.length + " relationship types (schema view, live from Memgraph)";
+
+buildLegend();
+requestAnimationFrame(loop);
+</script>

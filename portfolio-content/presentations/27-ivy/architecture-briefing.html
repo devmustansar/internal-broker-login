@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IVY · Old · Now</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23465fff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Azeret+Mono:wght@500;600&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --brand:#465fff; --brand-600:#3641f5; --brand-50:#ecf3ff; --brand-100:#dde9ff; --brand-200:#c2d6ff;
+  --shell:#1f2037; --ink:#101828; --mute:#667085; --line:#e4e7ec; --paper:#f9fafb; --white:#fff;
+  --gray-100:#f2f4f7; --gray-200:#e4e7ec; --gray-300:#d0d5dd; --gray-600:#475467; --gray-700:#344054;
+  --radius:16px;
+  --sans:"Outfit",system-ui,sans-serif;
+  --mono:"Azeret Mono",ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:16px;line-height:1.45;-webkit-font-smoothing:antialiased}
+:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+
+.wrap{max-width:1180px;margin:0 auto;padding:32px 28px 56px}
+header.top{display:flex;justify-content:space-between;align-items:flex-end;gap:16px;margin-bottom:32px;flex-wrap:wrap}
+.mark{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--brand);font-weight:600}
+.lockup{display:flex;align-items:baseline;gap:.22em;margin:6px 0 0;line-height:1}
+.lockup .old{font-weight:700;font-size:clamp(24px,3.4vw,36px);letter-spacing:-.03em;color:var(--gray-700)}
+.lockup .sep{font-weight:500;font-size:clamp(18px,2.4vw,26px);color:var(--gray-300)}
+.lockup .now{font-weight:700;font-size:clamp(24px,3.4vw,36px);letter-spacing:-.03em;color:var(--brand)}
+
+.panel{border-radius:var(--radius);padding:28px 24px 28px;margin:0 0 28px;position:relative}
+.panel.then{background:var(--white);border:1px solid var(--gray-200);box-shadow:inset 8px 0 0 var(--gray-300)}
+.panel.now{background:var(--brand-50);border:1px solid var(--brand-200);box-shadow:inset 8px 0 0 var(--brand)}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;font-weight:600;margin:0 0 8px}
+.panel-title{font-weight:700;font-size:clamp(22px,2.8vw,32px);letter-spacing:-.03em;margin:0 0 6px;line-height:1.1}
+.panel.then .panel-title{color:var(--gray-700)}
+.panel.now .panel-title{color:var(--brand)}
+.panel .lede{font-size:clamp(18px,2.2vw,26px);font-weight:600;margin:0 0 18px;letter-spacing:-.02em}
+h2{font-weight:600;font-size:clamp(22px,2.8vw,32px);margin:0 0 16px;letter-spacing:-.03em}
+h3.block{font-size:15px;font-weight:600;margin:20px 0 10px}
+
+.shift{
+  background:var(--shell);color:var(--white);padding:14px 18px;margin:0 0 16px;border-radius:12px;
+  font-size:clamp(18px,2.2vw,24px);font-weight:600;letter-spacing:-.02em;
+}
+
+.flow{display:flex;align-items:stretch;gap:0;flex-wrap:wrap}
+.box{flex:1 1 140px;background:var(--white);border:1px solid var(--line);padding:14px 16px;min-width:130px;border-radius:10px}
+.box .k{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:600}
+.box h3{font-size:18px;font-weight:600;margin:4px 0 4px}
+.box p{margin:0;font-size:13px;color:var(--mute)}
+.box.then .k{color:var(--gray-600)}
+.box.now{border-color:var(--brand-200);background:var(--white)}
+.box.now .k{color:var(--brand)}
+.box.shell{background:var(--shell);color:var(--white);border-color:transparent}
+.box.shell p{color:var(--brand-200)}
+.arrow{flex:0 0 22px;display:grid;place-items:center;color:var(--mute);font-size:18px}
+
+.graph{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}
+.gnode{background:var(--brand);color:var(--white);text-align:center;padding:8px 4px;font-size:12px;font-weight:600;border-radius:8px}
+.gnode small{display:block;font-weight:400;opacity:.85;font-size:10px}
+
+.sys{margin-top:8px;display:grid;gap:8px}
+.layer{
+  display:grid;grid-template-columns:118px 1fr;background:var(--white);
+  border:1px solid var(--line);border-radius:12px;overflow:hidden;min-height:64px;
+}
+.layer .ln{
+  font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;font-weight:600;
+  padding:12px 12px;display:flex;align-items:center;border-right:1px solid var(--line);
+}
+.panel.then .layer .ln{background:var(--gray-100);color:var(--gray-700)}
+.panel.now .layer .ln{background:var(--brand-100);color:var(--brand-600)}
+.cells{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch;padding:10px 12px}
+.cell{
+  background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:8px 10px;
+  font-size:13px;font-weight:500;min-width:92px;
+}
+.cell em{display:block;font-style:normal;font-size:11px;color:var(--mute);font-weight:400;margin-top:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;width:100%}
+.pipe{display:flex;align-items:center;gap:6px;flex-wrap:wrap;width:100%}
+.pipe .cell{flex:1;text-align:center;min-width:70px}
+.p-arr{color:var(--mute);font-size:14px;align-self:center}
+.layer.core{box-shadow:inset 3px 0 0 var(--brand)}
+.panel.then .layer.core{box-shadow:inset 3px 0 0 var(--gray-300)}
+
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.chip,.cap{background:var(--white);border:1px solid var(--line);padding:12px 14px;border-radius:10px}
+.panel.then .chip{border-color:var(--gray-200)}
+.chip b,.cap b{display:block;font-weight:600}
+.cap .k{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--brand);font-weight:600}
+.cap b{font-size:17px;margin:2px 0}
+.chip span,.cap span{font-size:13px;color:var(--mute)}
+
+.sections{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.sec{font-family:var(--mono);font-size:10px;letter-spacing:.04em;background:var(--white);color:var(--brand-600);padding:4px 8px;border-radius:6px;font-weight:600}
+
+.cmp{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:0 0 28px}
+.col{background:var(--white);border:1px solid var(--line);padding:20px 20px 20px 22px;border-radius:var(--radius)}
+.col.then{background:var(--white);border-color:var(--gray-200);box-shadow:inset 8px 0 0 var(--gray-300)}
+.col.now{background:var(--brand-50);border-color:var(--brand-200);box-shadow:inset 8px 0 0 var(--brand)}
+.col h3{font-size:20px;font-weight:700;margin:0 0 10px;letter-spacing:-.02em}
+.col.then h3{color:var(--gray-700)}
+.col.now h3{color:var(--brand)}
+.col ul{list-style:none;padding:0;margin:0}
+.col li{padding:8px 0;border-top:1px solid var(--line);font-size:15px}
+.col.then li{border-top-color:var(--gray-200)}
+.col.now li{border-top-color:var(--brand-200)}
+.col li:first-of-type{border-top:0;padding-top:0}
+
+.future{
+  background:var(--shell);color:var(--white);border-radius:var(--radius);
+  padding:36px 28px 32px;margin-top:8px;
+  border:2px solid var(--brand);
+  box-shadow:0 12px 0 0 var(--brand-100);
+}
+.future .eyebrow{color:var(--brand-200);font-size:12px;margin-bottom:10px}
+.future h2{
+  color:var(--white);margin:0 0 8px;font-size:clamp(32px,4.4vw,48px);
+  letter-spacing:-.04em;line-height:1.08;
+}
+.future .lead{font-size:18px;color:var(--brand-200);margin:0 0 22px;max-width:42ch;font-weight:500}
+.future .grid{margin-top:0}
+.future .cap{background:rgba(70,95,255,.16);border:1px solid var(--brand);padding:16px 16px}
+.future .cap .k{color:var(--brand-200)}
+.future .cap b{color:var(--white);font-size:20px}
+.future .cap span{color:var(--brand-200)}
+
+@media (max-width:800px){
+  .grid,.cmp{grid-template-columns:1fr}
+  .layer{grid-template-columns:1fr}
+  .layer .ln{border-right:0;border-bottom:1px solid var(--line)}
+  .arrow{display:none}
+}
+@media print{
+  body{background:#fff}
+  .wrap{padding:16px}
+  .panel{break-inside:avoid}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <div>
+    <div class="mark">IVY · Architecture briefing</div>
+    <h1 class="lockup"><span class="old">Old</span><span class="sep">·</span><span class="now">Now</span></h1>
+  </div>
+  <div class="mark">High level</div>
+</header>
+
+<div class="panel then">
+  <h2 class="panel-title">Old</h2>
+  <p class="lede">A rule engine on 2D data.</p>
+  <div class="flow">
+    <div class="box then">
+      <div class="k">1</div>
+      <h3>Sources</h3>
+      <p>Entra · Sophos · Kaseya · others</p>
+    </div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="box then">
+      <div class="k">2</div>
+      <h3>Tables</h3>
+      <p>Transform into information. Rows. Columns. 2D.</p>
+    </div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="box then">
+      <div class="k">3</div>
+      <h3>Rules</h3>
+      <p>A long list stuffed into the prompt</p>
+    </div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="box then">
+      <div class="k">4</div>
+      <h3>Simple agent</h3>
+      <p>Information + rules → LLM</p>
+    </div>
+  </div>
+
+  <h3 class="block">Inside — old system</h3>
+  <div class="sys">
+    <div class="layer">
+      <div class="ln">Ask</div>
+      <div class="cells"><div class="cell">Web app</div></div>
+    </div>
+    <div class="layer">
+      <div class="ln">Core</div>
+      <div class="cells">
+        <div class="cell">Auth</div>
+        <div class="cell">Chat</div>
+        <div class="cell">Prompts</div>
+      </div>
+    </div>
+    <div class="layer core">
+      <div class="ln">Router</div>
+      <div class="cells">
+        <div class="row pipe">
+          <div class="cell">Intent lookup<em>a recipe, not a model</em></div>
+          <span class="p-arr">→</span>
+          <div class="cell">Rule list<em>into the prompt</em></div>
+        </div>
+      </div>
+    </div>
+    <div class="layer core">
+      <div class="ln">Agent</div>
+      <div class="cells">
+        <div class="row pipe">
+          <div class="cell">Schema cards</div>
+          <span class="p-arr">→</span>
+          <div class="cell">SQL plan</div>
+          <span class="p-arr">→</span>
+          <div class="cell">Generate</div>
+          <span class="p-arr">→</span>
+          <div class="cell">Validate</div>
+          <span class="p-arr">→</span>
+          <div class="cell">Execute</div>
+        </div>
+      </div>
+    </div>
+    <div class="layer">
+      <div class="ln">Data</div>
+      <div class="cells">
+        <div class="cell">Postgres<em>tables · source rows</em></div>
+        <div class="cell">Milvus<em>embeddings for search</em></div>
+        <div class="cell">Redis<em>cache · session</em></div>
+      </div>
+    </div>
+    <div class="layer">
+      <div class="ln">Logs</div>
+      <div class="cells"><div class="cell">Internal DB logs</div></div>
+    </div>
+  </div>
+
+  <h3 class="block">Why it stalled</h3>
+  <div class="grid">
+    <div class="chip"><b>Harder joins</b><span>Hallucination on how tables connect — and which tables to pick, even for the same question.</span></div>
+    <div class="chip"><b>Context limit</b><span>Cannot fit all rules — or all knowledge — in one LLM request. Tokens explode.</span></div>
+    <div class="chip"><b>Never done</b><span>Too many edge cases. Each case needs a new rule. Adding rules felt never-ending.</span></div>
+    <div class="chip"><b>No memory</b><span>No checkpoint of the turn. No “what are we talking about”</span></div>
+    <div class="chip"><b>Information, not knowledge</b><span>Facts without how they connect</span></div>
+    <div class="chip"><b>Simple agent</b><span>No deep agent. No subagents. No evidence loop.</span></div>
+  </div>
+</div>
+
+<div class="panel now">
+  <h2 class="panel-title">Now</h2>
+  <div class="shift">IVY owns the model. Sources map onto IVY — not the other way around.</div>
+  <div class="flow">
+    <div class="box now">
+      <div class="k">1</div>
+      <h3>Sources</h3>
+      <p>Same systems. Mapped in.</p>
+    </div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="box now">
+      <div class="k">2</div>
+      <h3>Knowledge graph</h3>
+      <p>Knowledge + relationships. How everything connects across sources.</p>
+      <div class="graph">
+        <div class="gnode">Person<small>uses</small></div>
+        <div class="gnode">Device<small>same as</small></div>
+        <div class="gnode">Source<small>Sophos · Kaseya</small></div>
+      </div>
+    </div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="box shell">
+      <div class="k">3</div>
+      <h3>Deep agent</h3>
+      <p>Understands the ask. Decides the goal. Harness + subagents. Loops for evidence.</p>
+    </div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="box now">
+      <div class="k">4</div>
+      <h3>Answer</h3>
+      <p>Sourced. Named sections. Formatted.</p>
+      <div class="sections">
+        <span class="sec">Answer</span>
+        <span class="sec">Evidence</span>
+        <span class="sec">Sources</span>
+        <span class="sec">Recommendations</span>
+        <span class="sec">Suggestions</span>
+        <span class="sec">etc.</span>
+      </div>
+    </div>
+  </div>
+
+  <h3 class="block">Inside — new system</h3>
+  <div class="sys">
+    <div class="layer">
+      <div class="ln">Ask</div>
+      <div class="cells"><div class="cell">Web app</div></div>
+    </div>
+    <div class="layer">
+      <div class="ln">Turn</div>
+      <div class="cells">
+        <div class="cell">Chat</div>
+        <div class="cell">Tenant</div>
+        <div class="cell">STM<em>this turn · Redis</em></div>
+        <div class="cell">LTM<em>across turns · Milvus</em></div>
+      </div>
+    </div>
+    <div class="layer core">
+      <div class="ln">Graph</div>
+      <div class="cells">
+        <div class="cell">IVY unified model</div>
+        <div class="cell">Relationships</div>
+        <div class="cell">Memgraph<em>knowledge + how it connects</em></div>
+      </div>
+    </div>
+    <div class="layer core">
+      <div class="ln">Harness</div>
+      <div class="cells">
+        <div class="row pipe">
+          <div class="cell">Deep agent<em>understands · decides goal</em></div>
+          <span class="p-arr">→</span>
+          <div class="cell">Skills</div>
+          <span class="p-arr">→</span>
+          <div class="cell">Tools</div>
+          <span class="p-arr">→</span>
+          <div class="cell">Gateways<em>MCP and other tools</em></div>
+        </div>
+      </div>
+    </div>
+    <div class="layer">
+      <div class="ln">Rules</div>
+      <div class="cells">
+        <div class="cell">.md or text<em>not complex sheets</em></div>
+      </div>
+    </div>
+    <div class="layer">
+      <div class="ln">Store</div>
+      <div class="cells">
+        <div class="cell">Postgres<em>chat history · turns · the record</em></div>
+        <div class="cell">Dynamo<em>immutable</em></div>
+        <div class="cell">Redis<em>short-term scratch</em></div>
+        <div class="cell">Milvus<em>long-term memory · similar notes</em></div>
+      </div>
+    </div>
+    <div class="layer">
+      <div class="ln">Trace</div>
+      <div class="cells">
+        <div class="cell">Langfuse</div>
+        <div class="cell">Steps</div>
+        <div class="cell">Tokens</div>
+        <div class="cell">Cost</div>
+        <div class="cell">Eval</div>
+      </div>
+    </div>
+  </div>
+
+  <h3 class="block">What this unlocks</h3>
+  <div class="grid">
+    <div class="cap"><div class="k">Deep agent</div><b>Harness + goal</b><span>Understands the request. Decides the goal. Subagents loop for evidence.</span></div>
+    <div class="cap"><div class="k">Right-sized models</div><b>Small for small jobs</b><span>Classify small. Reason large.</span></div>
+    <div class="cap"><div class="k">Scalable</div><b>Same kind → same graph</b><span>A new integration maps onto IVY. The graph extends only if needed.</span></div>
+    <div class="cap"><div class="k">Rules</div><b>.md or text</b><span>Simplest form. Add or update from the product. Not complex sheets.</span></div>
+    <div class="cap"><div class="k">Traceability</div><b>Monitoring / eval</b><span>Every request: steps, tokens, cost, full breakdown.</span></div>
+    <div class="cap"><div class="k">Answer shape</div><b>Sections + format</b><span>Answer, evidence, sources, recommendations, suggestions — and more when it helps.</span></div>
+  </div>
+</div>
+
+<section>
+  <p class="eyebrow">Old vs Now</p>
+  <h2>Information plus rules. Or knowledge, then intelligence.</h2>
+  <div class="cmp">
+    <div class="col then">
+      <h3>Old</h3>
+      <ul>
+        <li>2D tables</li>
+        <li>Information + a long rule list</li>
+        <li>Simple agent</li>
+        <li>Guesses joins — and which tables, even for the same question</li>
+        <li>LLM context limit · cannot fit all knowledge in one request</li>
+        <li>Edge cases · a new rule for each</li>
+        <li>No memory of the turn</li>
+        <li>Follows each source’s schema</li>
+      </ul>
+    </div>
+    <div class="col now">
+      <h3>Now</h3>
+      <ul>
+        <li>Knowledge graph</li>
+        <li>Knowledge + relationships</li>
+        <li>Deep agent harness + subagents</li>
+        <li>Connections already on the map</li>
+        <li>STM + LTM · only what this turn needs</li>
+        <li>Rules as .md or text</li>
+        <li>Skills · tools · MCP gateways</li>
+        <li>Sources map onto IVY’s model</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="future">
+    <h2>Future · Scalable</h2>
+    <p class="lead">The graph gets smarter. Usage stays bounded. New integrations map onto IVY — the graph extends only if needed.</p>
+    <div class="grid">
+      <div class="cap"><div class="k">Learning</div><b>Self-improving</b><span>Reinforcement from evals. The system learns from what worked.</span></div>
+      <div class="cap"><div class="k">Evals</div><b>Always on</b><span>Quality gates on answers — not a one-off test.</span></div>
+      <div class="cap"><div class="k">Tenants</div><b>Usage + limits</b><span>Tracking per organisation. Caps so one tenant cannot exhaust the rest.</span></div>
+    </div>
+  </div>
+</section>
+
+</div>
+</body>
+</html>

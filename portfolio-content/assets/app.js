@@ -101,17 +101,24 @@ const artLinkText=u=>siteHost(u).replace(/\/index\.html$/,"");
 const ARTEFACTS=[
   {key:"deck",label:"Presentation",cls:"deckbtn"},
   {key:"deck2",label:"Slide deck",cls:"deck2btn"},
+  {key:"video",label:"Project videos",cls:"videobtn",linkText:"Open the video folder in Google Drive"},
   {key:"proto",label:"Prototype",cls:"proto"},
   {key:"roadmap",label:"Roadmap",cls:"roadmapbtn"},
+  {key:"arch",label:"Architecture briefing",cls:"archbtn"},
+  {key:"schema",label:"Knowledge graph schema",cls:"schemabtn"},
   {key:"site",label:"Website",cls:"sitebtn"},
 ];
 const artByKey=k=>ARTEFACTS.find(a=>a.key===k);
 const artLabel=(p,a)=>p[a.key+"Label"]||a.label;
 /* p[key+"Dl"]=true forces a real download (download attribute, download icon) instead of the
    default open-in-a-new-tab link — per-project opt-in, same precedent as the Label override above. */
+/* p[key+"InApp"]=true opens the artefact in the in-app viewer (artView below: a full-window
+   overlay with the page in an iframe) instead of a new browser tab. */
+const ICO_VIEW=`<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="12" height="9" rx="1.5"/><path d="M5.5 14h5"/></svg>`;
 const artBtn=(p,a,cls="")=>{
   if(!p[a.key]||hideName(p))return "";
   const lbl=artLabel(p,a),dl=!!p[a.key+"Dl"];
+  if(!dl&&p[a.key+"InApp"])return `<a class="${a.cls} ${cls}" href="${esc(p[a.key])}" data-act="artview" data-pid="${p.id}" data-k="${a.key}" aria-haspopup="dialog" aria-label="View the ${esc(ptitle(p))} ${lbl.toLowerCase()}">${esc(lbl)} ${ICO_VIEW}</a>`;
   const attrs=dl?"download":'target="_blank" rel="noopener noreferrer"';
   const verb=dl?"Download":"Open",prep=dl?"":" in a new tab";
   return `<a class="${a.cls} ${cls}" href="${esc(p[a.key])}" ${attrs} aria-label="${verb} the ${esc(ptitle(p))} ${lbl.toLowerCase()}${prep}">${esc(lbl)} ${dl?ICO_DL:ICO_EXT}</a>`;
@@ -164,7 +171,8 @@ function artFacts(p){
     if(!p[a.key])return "";
     if(hideName(p))return `<div><dt>${esc(artLabel(p,a))}</dt><dd><span class="gap">Link hidden in client-safe mode</span></dd></div>`;
     const dl=!!p[a.key+"Dl"];
-    return `<div><dt>${esc(artLabel(p,a))}</dt><dd><a href="${esc(p[a.key])}" ${dl?"download":'target="_blank" rel="noopener noreferrer"'} style="word-break:break-all">${esc(artLinkText(p[a.key]))}</a></dd></div>`;
+    if(!dl&&p[a.key+"InApp"])return `<div><dt>${esc(artLabel(p,a))}</dt><dd><a href="${esc(p[a.key])}" data-act="artview" data-pid="${p.id}" data-k="${a.key}" aria-haspopup="dialog">View in the hub</a></dd></div>`;
+    return `<div><dt>${esc(artLabel(p,a))}</dt><dd><a href="${esc(p[a.key])}" ${dl?"download":'target="_blank" rel="noopener noreferrer"'} style="word-break:break-all">${esc(a.linkText||artLinkText(p[a.key]))}</a></dd></div>`;
   }).join("");
 }
 function dlModalHtml(){
@@ -828,6 +836,37 @@ function copyText(txt,msg){
 let LB={pid:null,i:0,ret:null};
 function lbShow(){const G=imgs(byId[LB.pid]);if(!G.length)return;LB.i=(LB.i+G.length)%G.length;const g=G[LB.i];const im=document.getElementById("lbimg");im.src=g.src;im.alt=g.cap;document.getElementById("lbcap").textContent=`${g.cap} · ${LB.i+1} of ${G.length}`;const lb=document.getElementById("lb");lb.hidden=false;lb.querySelector("[data-act=lbclose]").focus();}
 function lbClose(){document.getElementById("lb").hidden=true;if(LB.ret&&LB.ret.isConnected)LB.ret.focus();}
+/* In-app artefact viewer. Lives outside the render root (like the screenshot lightbox) so a
+   rerender never tears it down. The iframe is same-origin, so Escape inside it closes too. */
+let AV={ret:null};
+function avEl(){
+  let v=document.getElementById("av");if(v)return v;
+  v=document.createElement("div");v.id="av";v.className="av";v.hidden=true;
+  v.setAttribute("role","dialog");v.setAttribute("aria-modal","true");
+  v.innerHTML=`<div class="av-bar"><div class="av-t" id="avt"></div><a class="av-btn" id="avnew" target="_blank" rel="noopener noreferrer">Open in new tab ${ICO_EXT}</a><button type="button" class="av-btn av-x" data-act="avclose" aria-label="Close viewer"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg></button></div><iframe id="avf" title=""></iframe>`;
+  document.body.appendChild(v);
+  v.querySelector("iframe").addEventListener("load",e=>{
+    try{const w=e.target.contentWindow;w.document.addEventListener("keydown",k=>{if(k.key==="Escape"&&!k.defaultPrevented)avClose();});w.focus();}catch(err){}
+  });
+  return v;
+}
+function avOpen(p,key,ret){
+  const a=artByKey(key);if(!p||!a||!p[key])return;
+  const v=avEl(),f=v.querySelector("iframe"),lbl=artLabel(p,a);
+  AV.ret=ret||null;
+  document.getElementById("avt").innerHTML=`<b>${esc(lbl)}</b><span>${esc(ptitle(p))}</span>`;
+  document.getElementById("avnew").href=p[key];
+  v.setAttribute("aria-label",lbl+" for "+ptitle(p));
+  f.title=lbl;if(f.getAttribute("src")!==p[key])f.src=p[key];
+  v.hidden=false;document.documentElement.classList.add("av-open");
+  v.querySelector(".av-x").focus();
+}
+function avClose(){
+  const v=document.getElementById("av");if(!v||v.hidden)return;
+  v.hidden=true;document.documentElement.classList.remove("av-open");
+  const f=v.querySelector("iframe");f.removeAttribute("src");f.src="about:blank";
+  if(AV.ret&&AV.ret.isConnected)AV.ret.focus();
+}
 const FKEYS=[...Object.keys(DIMS),...Object.keys(TOGS),"q"];
 document.addEventListener("click",e=>{
   const el=e.target.closest("[data-act]");
@@ -861,6 +900,8 @@ document.addEventListener("click",e=>{
   else if(a==="unpick"){S.picked=S.picked.filter(x=>x!==+k);refreshPitch();}
   else if(a==="packclear"){S.picked=[];refreshPitch();toast("Pack cleared");}
   else if(a==="gthumb"){const G=imgs(byId[+el.dataset.pid]),i=+el.dataset.i,g=G[i];document.getElementById("gmainimg").src=g.src;document.getElementById("gmainimg").alt=g.cap;document.getElementById("gmaincap").textContent=g.cap;document.getElementById("gmain").dataset.i=i;document.querySelectorAll(".gthumbs button").forEach((b,j)=>b.setAttribute("aria-pressed",j===i));}
+  else if(a==="artview"){if(e.ctrlKey||e.metaKey||e.shiftKey||e.button===1)return;e.preventDefault();avOpen(byId[+el.dataset.pid],k,el);}
+  else if(a==="avclose"){avClose();}
   else if(a==="lbopen"){LB={pid:+el.dataset.pid,i:+el.dataset.i,ret:el};lbShow();}
   else if(a==="lbclose"){lbClose();}
   else if(a==="lbprev"){LB.i--;lbShow();}
@@ -871,7 +912,7 @@ document.addEventListener("click",e=>{
   else if(a==="dlconfirm"){setTimeout(()=>{S.dlModal=false;S.dlPending=null;rerender();},0);}
 });
 document.getElementById("lb").addEventListener("click",e=>{if(e.target.id==="lb")lbClose();});
-document.addEventListener("keydown",e=>{const lb=document.getElementById("lb");if(!lb.hidden){if(e.key==="Escape")lbClose();if(e.key==="ArrowRight"){LB.i++;lbShow();}if(e.key==="ArrowLeft"){LB.i--;lbShow();}return;}
+document.addEventListener("keydown",e=>{const av=document.getElementById("av");if(av&&!av.hidden){if(e.key==="Escape")avClose();return;}const lb=document.getElementById("lb");if(!lb.hidden){if(e.key==="Escape")lbClose();if(e.key==="ArrowRight"){LB.i++;lbShow();}if(e.key==="ArrowLeft"){LB.i--;lbShow();}return;}
   if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="k"){e.preventDefault();openCmd();return;}
   if(e.key==="/"&&!/input|textarea|select/i.test(document.activeElement.tagName)){e.preventDefault();openCmd();return;}
   if(e.key==="Escape"){if(!document.getElementById("cmd").hidden){closeCmd();return;}if(S.dlModal){S.dlModal=false;S.dlPending=null;rerender();return;}if(S.dd){S.dd=null;rerender();}closeSb();}});
