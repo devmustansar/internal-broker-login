@@ -218,11 +218,6 @@ export interface AwsResourceConfig {
    * Populated per-user from the UserAwsPolicy table at launch time.
    */
   policyArns?: string[];
-  /**
-   * When true, a launch with no policyArns gets the broker identity's full
-   * permissions. Only set for super admins; everyone else is refused.
-   */
-  allowUnscoped?: boolean;
 }
 
 /**

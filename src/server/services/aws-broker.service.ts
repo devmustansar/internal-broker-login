@@ -131,20 +131,20 @@ export const awsBrokerService = {
       },
     });
 
-    // Every non-super-admin launch must be scoped by at least one assigned
-    // policy — whether or not the resource has policies configured. Without
-    // this, a missing assignment means wildcard access (full role permissions
-    // / allow-all inline policy). Super admins may launch unscoped.
+    // Every launch — super admins included — must be scoped by at least one
+    // assigned policy, whether or not the resource has policies configured.
+    // Without this, a missing assignment means wildcard access (full role
+    // permissions / allow-all inline policy). Anyone who needs full access gets
+    // AdministratorAccess assigned explicitly.
     // aws_sso is scoped by its permission set instead, so it is exempt.
     //
     // Only policies still offered by the resource count: removing a policy
     // from the resource revokes it for users who were assigned it earlier.
-    const isSuperAdmin = user.role === "super_admin";
     const offered = new Set(awsResource.availablePolicyArns);
     const effectivePolicyArns = (userPolicy?.policyArns ?? []).filter((arn) => offered.has(arn));
     const userHasPolicies = effectivePolicyArns.length > 0;
 
-    if (!isSuperAdmin && config.stsStrategy !== "aws_sso" && !userHasPolicies) {
+    if (config.stsStrategy !== "aws_sso" && !userHasPolicies) {
       auditLogService.log({
         action: "aws_launch_denied_no_policies",
         internalUserId,
@@ -164,7 +164,6 @@ export const awsBrokerService = {
         `[aws-broker] Applying ${effectivePolicyArns.length} session policies for user ${user.email} on ${resourceKey}`
       );
     }
-    config.allowUnscoped = isSuperAdmin;
 
     // Apply per-user session name override if configured
     if (userPolicy?.sessionName) {

@@ -2577,6 +2577,11 @@ function UsersPanel({ onSuccess, onError }: AdminActionProps) {
                 />
               </Box>
             )}
+            {matchedAwsResource && matchedAwsResource.stsStrategy !== "aws_sso" && availablePolicies.length > 0 && assignForm.policyArns.length === 0 && (
+              <Alert severity="warning" variant="outlined" sx={{ borderRadius: 3 }}>
+                No policy selected — this user won&apos;t be able to launch this AWS resource until at least one policy is assigned.
+              </Alert>
+            )}
             {matchedAwsResource && availablePolicies.length === 0 && (
               <Alert severity="warning" variant="outlined" sx={{ borderRadius: 3 }}>
                 This AWS resource has no available policies configured, so this user won't be able to launch it. Edit the resource to add policy ARNs.

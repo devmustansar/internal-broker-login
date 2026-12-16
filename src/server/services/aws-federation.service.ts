@@ -950,7 +950,7 @@ export const awsFederationService = {
     // 3. Obtain temporary credentials from STS
     const tmpCreds =
       config.stsStrategy === "federation_token"
-        ? await getFederationTokenCredentials(brokerCreds, sessionName, durationSeconds, config.policyArns, config.allowUnscoped)
+        ? await getFederationTokenCredentials(brokerCreds, sessionName, durationSeconds, config.policyArns)
         : await assumeRoleCredentials(brokerCreds, config, sessionName, durationSeconds);
 
     // 4. Request SigninToken from AWS federation endpoint
@@ -984,7 +984,7 @@ async function assumeRoleCredentials(
   const sts = buildStsClient(brokerCreds, config.region);
 
   // Without session policies AssumeRole hands out the role's full permissions.
-  if (!(config.policyArns && config.policyArns.length > 0) && !config.allowUnscoped) {
+  if (!(config.policyArns && config.policyArns.length > 0)) {
     throw new AwsValidationError("No session policies assigned — refusing to issue an unscoped session");
   }
 
@@ -1036,8 +1036,7 @@ async function getFederationTokenCredentials(
   brokerCreds: AwsBrokerCredentials,
   federatedUserName: string,
   durationSeconds: number,
-  policyArns?: string[],
-  allowUnscoped?: boolean
+  policyArns?: string[]
 ): Promise<AwsTemporaryCredentials> {
   // GetFederationToken is a global endpoint — region param is ignored by STS
   const sts = buildStsClient(brokerCreds, "us-east-1");
@@ -1065,17 +1064,8 @@ async function getFederationTokenCredentials(
     );
     console.log("[aws-federation] Inline policy JSON:", inlinePolicy);
   } else {
-    // No per-user policies → broker user's full effective permissions.
-    // Only ever allowed when the caller explicitly opted in (super admins);
-    // anyone else without policies must never get an unscoped session.
-    if (!allowUnscoped) {
-      throw new AwsValidationError("No session policies assigned — refusing to issue an unscoped session");
-    }
-    inlinePolicy = JSON.stringify({
-      Version: "2012-10-17",
-      Statement: [{ Effect: "Allow", Action: "*", Resource: "*" }],
-    });
-    console.log("[aws-federation] GetFederationToken: no per-user policies, using allow-all fallback");
+    // No per-user policies → refuse. Never issue an unscoped (allow-all) session.
+    throw new AwsValidationError("No session policies assigned — refusing to issue an unscoped session");
   }
 
   const cmd = new GetFederationTokenCommand({
