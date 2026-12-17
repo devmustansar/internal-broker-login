@@ -18,11 +18,17 @@ export async function GET(req: NextRequest) {
     if (!isAdminOrAbove(auth)) return forbidden();
 
     const resources = await prisma.resource.findMany({
-      where: {
-        ...getOrgFilter(auth),
-        // Hosted apps (portfolio) are managed by super admins only.
-        ...(!isSuperAdmin(auth) && { loginAdapter: { not: HOSTED_LOGIN_ADAPTER } }),
-      },
+      where: isSuperAdmin(auth)
+        ? {}
+        : {
+            ...getOrgFilter(auth),
+            // Hosted apps (portfolio) are visible only to users assigned to
+            // them directly — org admin/owner role alone isn't enough.
+            OR: [
+              { loginAdapter: { not: HOSTED_LOGIN_ADAPTER } },
+              { userAccess: { some: { userId: auth.userId } } },
+            ],
+          },
       include: { accounts: true, organization: true },
       orderBy: { createdAt: "desc" },
     });
