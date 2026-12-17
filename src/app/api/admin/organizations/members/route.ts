@@ -9,6 +9,7 @@ import {
 } from "@/lib/api-helpers";
 import { isSuperAdmin, isOrgAdmin, isOrgOwner } from "@/lib/auth-policy";
 import { prisma } from "@/lib/prisma";
+import { resourceVisibilityFor, filterUserAccess } from "@/lib/resource-visibility";
 
 /**
  * GET /api/admin/organizations/members?organizationId=xxx
@@ -39,8 +40,8 @@ export async function GET(req: NextRequest) {
             createdAt: true,
             resourceAccess: {
               include: {
-                resource: { select: { id: true, resourceKey: true, name: true } },
-                awsResource: { select: { id: true, resourceKey: true, name: true } },
+                resource: { select: { id: true, resourceKey: true, name: true, organizationId: true, loginAdapter: true } },
+                awsResource: { select: { id: true, resourceKey: true, name: true, organizationId: true } },
               },
             },
           },
@@ -49,7 +50,8 @@ export async function GET(req: NextRequest) {
       orderBy: { createdAt: "asc" },
     });
 
-    return NextResponse.json(members);
+    const visible = await resourceVisibilityFor(auth);
+    return NextResponse.json(members.map((m) => ({ ...m, user: filterUserAccess(m.user, visible) })));
   } catch (err) {
     return serverError(err);
   }

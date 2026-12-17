@@ -8,6 +8,7 @@ import {
 } from "@/lib/api-helpers";
 import { isAdminOrAbove, canManageOrg, isSuperAdmin, isOrgAdmin } from "@/lib/auth-policy";
 import { prisma } from "@/lib/prisma";
+import { resourceVisibilityFor, filterUserAccess } from "@/lib/resource-visibility";
 
 /**
  * GET /api/admin/users
@@ -26,7 +27,7 @@ export async function GET(req: NextRequest) {
     // members/resource-assignment views.
     const scope = req.nextUrl.searchParams.get("scope");
 
-    const users = await prisma.user.findMany({
+    let users = await prisma.user.findMany({
       select: {
         id: true,
         email: true,
@@ -40,8 +41,8 @@ export async function GET(req: NextRequest) {
         // Resource access via join table
         resourceAccess: {
           include: {
-            resource: { select: { id: true, resourceKey: true, name: true } },
-            awsResource: { select: { id: true, resourceKey: true, name: true } },
+            resource: { select: { id: true, resourceKey: true, name: true, organizationId: true, loginAdapter: true } },
+            awsResource: { select: { id: true, resourceKey: true, name: true, organizationId: true } },
           },
         },
         // Per-resource AWS policy mappings
@@ -53,6 +54,7 @@ export async function GET(req: NextRequest) {
                 resourceKey: true,
                 name: true,
                 availablePolicyArns: true,
+                organizationId: true,
               },
             },
           },
@@ -63,6 +65,13 @@ export async function GET(req: NextRequest) {
 
     // Filter by org scope for non-super-admins, unless the caller explicitly
     // asked for the unfiltered system-wide list (scope=all)
+    if (!isSuperAdmin(auth)) {
+      // Only show assignments to resources the caller may see — never other
+      // orgs' resources or a hosted app (portfolio) they aren't assigned to.
+      const visible = await resourceVisibilityFor(auth);
+      users = users.map((u) => filterUserAccess(u, visible));
+    }
+
     if (!isSuperAdmin(auth) && scope !== "all") {
       // Build set of org IDs where the caller has owner or admin access
       const adminOrgIds = new Set<string>();
