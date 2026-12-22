@@ -517,6 +517,16 @@
         "default": "54-eventbrite.pptx",
         "named": "54-eventbrite-named.pptx"
       }
+    },
+    {
+      "id": 55,
+      "slug": "55-2quip",
+      "variant": "Confidential",
+      "tier": "B",
+      "files": {
+        "default": "55-2quip.pptx",
+        "named": "55-2quip-named.pptx"
+      }
     }
   ]
 }
